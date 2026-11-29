@@ -1,4 +1,4 @@
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 # Bumped only when the Python <-> JavaScript contract changes.
 API_VERSION = 1
 # Oldest installed shell (exe) that can run this package.
