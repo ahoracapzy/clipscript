@@ -1,0 +1,4 @@
+# What's new: shown to every user in the update box. One line per item:  Short title | One sentence
+# Lines starting with # are ignored. Up to 8 lines. Keep them short and friendly. Replace the lines below for each update.
+Faster start | The program opens quicker and uses less memory.
+Better downloads | Updated the download engine for the latest YouTube changes.
