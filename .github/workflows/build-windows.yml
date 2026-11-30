@@ -118,6 +118,7 @@ jobs:
             Copy-Item "$env:TEMP\clipscript-e2e.txt" "reports\e2e-report.txt"
             "## End-to-end report`n``````n$(Get-Content "$env:TEMP\clipscript-e2e.txt" -Raw)`n``````" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           } else { Write-Host "No e2e report was written" }
+          if (Test-Path "$env:TEMP\clipscript-e2e-trace.txt") { Write-Host "--- where the program was stuck ---"; Get-Content "$env:TEMP\clipscript-e2e-trace.txt" -Tail 80 }
           if ($why) { throw $why }
           if ($code -ne 0) { throw "End-to-end test failed (exit code $code). See reports/e2e-report.txt" }
 
