@@ -163,6 +163,10 @@ def _e2e() -> int:
 
     work = Path(tempfile.mkdtemp(prefix="clipscript-e2e-"))
     os.environ["CLIPSCRIPT_DATA_DIR"] = str(work / "data")
+    if getattr(sys, "frozen", False):
+        import faulthandler
+        # if the whole program ever freezes, this writes where (all threads) and stops it, so the build log can show it
+        faulthandler.dump_traceback_later(1950, exit=True, file=open(Path(tempfile.gettempdir()) / "clipscript-e2e-trace.txt", "w"))  # noqa: SIM115
     lines, fatal_ok = [], True
     t0 = time.time()
 
@@ -342,14 +346,23 @@ def _e2e() -> int:
                 return show_probe(api.inspect_link(url))
             # In the built program every probe runs in a helper process: a site that makes the downloader hang inside its
             # native code can then be stopped by killing the helper, instead of freezing the whole test run.
+            # Output goes to a file (never a pipe) so that a leftover grandchild process cannot keep this call waiting.
             import subprocess
-            try:
-                done = subprocess.run([sys.executable, "--e2e-probe", url], capture_output=True, text=True, timeout=100, check=False)  # noqa: S603
-            except subprocess.TimeoutExpired as e:
-                raise RuntimeError("the site probe did not finish in 100 s and was stopped") from e
-            line = next((x for x in reversed((done.stdout or "").splitlines()) if x.startswith("E2E-PROBE ")), "")
+            outf = work / f"probe-{abs(hash(url))}.txt"
+            with open(outf, "w", encoding="utf-8") as fh:
+                p = subprocess.Popen([sys.executable, "--e2e-probe", url], stdout=fh, stderr=subprocess.STDOUT)  # noqa: S603
+                try:
+                    p.wait(timeout=90)
+                except subprocess.TimeoutExpired:
+                    try:
+                        subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True, timeout=20, check=False)  # noqa: S603, S607
+                    except (OSError, subprocess.SubprocessError):
+                        pass
+                    p.kill()
+            txt = outf.read_text(encoding="utf-8", errors="replace")
+            line = next((x for x in reversed(txt.splitlines()) if x.startswith("E2E-PROBE ")), "")
             if not line:
-                raise RuntimeError(f"the probe helper ended without an answer (exit code {done.returncode}) {(done.stderr or '')[-200:]}")
+                raise RuntimeError("the probe helper did not answer (stopped after 90 s or crashed). Where it was stuck: " + txt[-1500:].replace("\n", " / "))
             return show_probe(json.loads(line[len("E2E-PROBE "):]))
         return f
 
@@ -480,6 +493,8 @@ def main() -> int:
     if "--selftest" in args:
         return _selftest()
     if "--e2e-probe" in args:                      # helper process used by --e2e (see site() there)
+        import faulthandler
+        faulthandler.dump_traceback_later(70, exit=True)    # if it freezes, write down exactly where, then stop (reaches the parent's file)
         clipscript_boot.activate_components()
         from clipscript.api import Api
         res = Api().inspect_link(args[args.index("--e2e-probe") + 1])
