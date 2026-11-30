@@ -329,14 +329,28 @@ def _e2e() -> int:
         finally:
             srv.shutdown()
 
+    def show_probe(r):
+        if not r.get("ok"):
+            e = r.get("error") or {}
+            raise RuntimeError(f"{e.get('code')}: {e.get('title')} | fix: {e.get('fix')} | details: {(e.get('details') or '')[:240]}")
+        dur = r.get('duration')
+        return f"{r.get('kind')}: {r.get('title')!r} (" + (f"{dur}s" if dur else "length unknown") + ")"
+
     def site(url):
         def f():
-            r = api.inspect_link(url)
-            if not r.get("ok"):
-                e = r.get("error") or {}
-                raise RuntimeError(f"{e.get('code')}: {e.get('title')} | fix: {e.get('fix')} | details: {(e.get('details') or '')[:240]}")
-            dur = r.get('duration')
-            return f"{r.get('kind')}: {r.get('title')!r} (" + (f"{dur}s" if dur else "length unknown") + ")"
+            if not getattr(sys, "frozen", False):
+                return show_probe(api.inspect_link(url))
+            # In the built program every probe runs in a helper process: a site that makes the downloader hang inside its
+            # native code can then be stopped by killing the helper, instead of freezing the whole test run.
+            import subprocess
+            try:
+                done = subprocess.run([sys.executable, "--e2e-probe", url], capture_output=True, text=True, timeout=100, check=False)  # noqa: S603
+            except subprocess.TimeoutExpired as e:
+                raise RuntimeError("the site probe did not finish in 100 s and was stopped") from e
+            line = next((x for x in reversed((done.stdout or "").splitlines()) if x.startswith("E2E-PROBE ")), "")
+            if not line:
+                raise RuntimeError(f"the probe helper ended without an answer (exit code {done.returncode}) {(done.stderr or '')[-200:]}")
+            return show_probe(json.loads(line[len("E2E-PROBE "):]))
         return f
 
     def link_job(url):
@@ -465,6 +479,12 @@ def main() -> int:
     args = sys.argv[1:]
     if "--selftest" in args:
         return _selftest()
+    if "--e2e-probe" in args:                      # helper process used by --e2e (see site() there)
+        clipscript_boot.activate_components()
+        from clipscript.api import Api
+        res = Api().inspect_link(args[args.index("--e2e-probe") + 1])
+        print("E2E-PROBE " + json.dumps(res, default=str), flush=True)
+        os._exit(0)
     if "--e2e" in args:
         code = _e2e()
         sys.stdout.flush()
