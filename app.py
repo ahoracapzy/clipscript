@@ -157,6 +157,7 @@ def _e2e() -> int:
     blocked by those sites, so they never fail the build; they report what a user would see.
     """
     import shutil
+    import threading
     import time
     import urllib.request
 
@@ -168,15 +169,44 @@ def _e2e() -> int:
     def stamp():
         return f"[{int(time.time() - t0):4d}s]"
 
-    def check(name, fn, fatal=True):
-        nonlocal fatal_ok
+    report_file = Path(tempfile.gettempdir()) / "clipscript-e2e.txt"
+
+    def save_progress(final=""):
+        # written after EVERY check, so even a hung or killed run leaves a readable report behind
         try:
-            lines.append(f"{stamp()} OK   {name}: {fn()}")
-        except Exception as e:  # noqa: BLE001
+            report_file.write_text("\n".join(lines) + final, encoding="utf-8")
+        except OSError:
+            pass
+
+    deadline = 1800    # seconds for the whole run; the workflow kills the program at 2100
+
+    def check(name, fn, fatal=True, limit=300):
+        """Run one check in its own thread with a time limit, so a single hung step can never eat the whole run."""
+        nonlocal fatal_ok
+        if not fatal and time.time() - t0 > deadline:
+            lines.append(f"{stamp()} SKIP {name}: the run was out of time")
+            print(lines[-1], flush=True)
+            save_progress()
+            return
+        box: dict = {}
+
+        def work_fn():
+            try:
+                box["ok"] = fn()
+            except Exception as e:  # noqa: BLE001
+                box["err"] = e
+        th = threading.Thread(target=work_fn, daemon=True, name="e2e-" + name[:20])
+        th.start()
+        th.join(limit)
+        err = TimeoutError(f"no answer after {limit} s (step skipped)") if th.is_alive() else box.get("err")
+        if err is None:
+            lines.append(f"{stamp()} OK   {name}: {box.get('ok')}")
+        else:
             if fatal:
                 fatal_ok = False
-            lines.append(f"{stamp()} {'FAIL' if fatal else 'INFO'} {name}: {e!r}")
+            lines.append(f"{stamp()} {'FAIL' if fatal else 'INFO'} {name}: {err!r}")
         print(lines[-1], flush=True)
+        save_progress()
 
     clipscript_boot.activate_components()
     from clipscript import models
@@ -391,45 +421,43 @@ def _e2e() -> int:
         size = Path(done["path"]).stat().st_size
         return f"recorded 2.5 s from {names[0]!r}: {size} bytes, level {stt['level']} dB; devices: {names}"
 
-    check("speech model download", model)
-    check("sample recording download", sample)
+    check("speech model download", model, limit=1000)
+    check("sample recording download", sample, limit=120)
     if "file" in state:
-        check("transcribe a local file (offline Whisper)", transcribe_file)
+        check("transcribe a local file (offline Whisper)", transcribe_file, limit=500)
     if "file" in state:
-        check("transcribe a local video (MP4)", transcribe_video)
+        check("transcribe a local video (MP4)", transcribe_video, limit=500)
     if "id" in state:
         check("word timings from the real speech model", word_timing, fatal=False)
-        check("speaker detection with the real models", speakers_real, fatal=False)
+        check("speaker detection with the real models", speakers_real, fatal=False, limit=420)
         check("exports", exports)
         check("library: copy, rename, search, edit", library)
     if "id" in state and os.environ.get("CLIPSCRIPT_E2E_GEMINI_KEY", "").strip():
-        check("real AI: translations in 5 languages + natural voice (Gemini)", live_ai, fatal=False)
+        check("real AI: translations in 5 languages + natural voice (Gemini)", live_ai, fatal=False, limit=500)
     else:
         lines.append(f"{stamp()} SKIP real AI test (no GEMINI_API_KEY secret set)")
-    check("microphone: list inputs and record 2 seconds", mic_record, fatal=False)
+    check("microphone: list inputs and record 2 seconds", mic_record, fatal=False, limit=90)
     check("update check (reaches the update server; no update yet is fine)", updates, fatal=False)
     if "file" in state:
         check("direct file link download (fallback tool)", direct_link, fatal=False)
-    check("downloader refresh from official sources (PyPI / GitHub)", downloader_refresh, fatal=False)
+    check("downloader refresh from official sources (PyPI / GitHub)", downloader_refresh, fatal=False, limit=240)
     for name, url in (("YouTube", "https://www.youtube.com/watch?v=jNQXAC9IVRw"),
                       ("Instagram", "https://www.instagram.com/p/aye83DjauH/"),
                       ("TikTok", "https://www.tiktok.com/@scout2015/video/6718335390845095173"),
                       ("X", "https://twitter.com/freethenipple/status/643211948184596480")):
-        check(f"site probe: {name}", site(url), fatal=False)
-    check("site job: YouTube link to transcript", youtube_job, fatal=False)
+        check(f"site probe: {name}", site(url), fatal=False, limit=120)
+    check("site job: YouTube link to transcript", youtube_job, fatal=False, limit=360)
     for u in [x.strip() for x in os.environ.get("CLIPSCRIPT_E2E_URLS", "").replace(",", " ").split() if x.strip()]:
-        check(f"your link, check: {u}", site(u), fatal=False)
-        check(f"your link, full transcript: {u}", link_job(u), fatal=False)
+        check(f"your link, check: {u}", site(u), fatal=False, limit=120)
+        check(f"your link, full transcript: {u}", link_job(u), fatal=False, limit=360)
     try:
         api.shutdown()
     except Exception:  # noqa: BLE001
         pass
-    report = "\n".join(lines) + ("\nE2E PASSED (core)" if fatal_ok else "\nE2E FAILED")
-    try:
-        (Path(tempfile.gettempdir()) / "clipscript-e2e.txt").write_text(report, encoding="utf-8")
-    except OSError:
-        pass
-    print(report)
+    final = "\nE2E PASSED (core)" if fatal_ok else "\nE2E FAILED"
+    save_progress(final)
+    print("\n".join(lines) + final)
+    sys.stdout.flush()
     return 0 if fatal_ok else 1
 
 
@@ -438,7 +466,9 @@ def main() -> int:
     if "--selftest" in args:
         return _selftest()
     if "--e2e" in args:
-        return _e2e()
+        code = _e2e()
+        sys.stdout.flush()
+        os._exit(code)   # hard exit: a step that timed out may still have a thread or helper program running
     clipscript_boot.activate_components()
     if "--overlay-probe" in args:
         import clipscript.version
