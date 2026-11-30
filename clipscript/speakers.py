@@ -211,7 +211,7 @@ def _split_on_turns(segs: list[dict], turns, min_words: int = 2, min_secs: float
         if not w or len(w) < 2 * min_words or len(s["text"].split()) != len(w):
             out.append(s)
             continue
-        who = [_word_speaker(a, b, turns) for a, b, _ in w]
+        who = [_word_speaker(a, b, turns) for a, b, *_ in w]
         known = [v for v in who if v is not None]
         if not known or len(set(known)) < 2:
             out.append(s)
