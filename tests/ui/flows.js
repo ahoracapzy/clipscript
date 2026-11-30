@@ -143,7 +143,7 @@ const ok = (c, m) => { n++; if (!c) { fails.push(m); console.log('FAIL', m); } }
   await p.locator('.modal button', { hasText: 'Remind me tomorrow' }).click(); await p.waitForTimeout(300);
   ok(await p.locator('.modal').count() === 0 && await p.evaluate(() => !window.DemoBackend._D.upd.reminder_due), 'later dismisses and acks');
   await p.click('#upill'); await p.waitForSelector('.modal'); await p.click('#updGo'); await p.waitForSelector('#updProg .progress', { timeout: 4000 });
-  await p.waitForFunction(() => document.querySelector('.modal-title, .modal h2, .modal h3') && /Restart/i.test(document.querySelector('.modal').innerText), null, { timeout: 15000 }); ok(true, 'install ends with restart prompt');
+  await p.locator('.modal', { hasText: /Restart/i }).waitFor({ timeout: 15000 });   /* (no string/function eval: the app's strict security policy forbids it) */ ok(true, 'install ends with restart prompt');
   /* ---- locked ---- */
   p = await mk('&upd=locked#/home'); await p.waitForTimeout(900);
   ok(await p.locator('.modal').count() === 1 && (await txt(p, '.modal')).toLowerCase().includes('paused'), 'locked dialog appears');
