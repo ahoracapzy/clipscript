@@ -1,0 +1,11 @@
+{
+  "title": "Clipscript Pro",
+  "price_usd": 24,
+  "pay_note": "One payment, lifetime Pro for 1 PC. Send the exact amount, then send us the transaction ID.",
+  "coins": [
+    {"coin": "USDT", "network": "TRC20 (Tron)", "address": "PUT-YOUR-WALLET-ADDRESS-HERE"},
+    {"coin": "USDT", "network": "BEP20 (BNB Smart Chain)", "address": "PUT-YOUR-WALLET-ADDRESS-HERE"}
+  ],
+  "contact": "Telegram: @yourname  /  email: you@example.com",
+  "revoked": []
+}

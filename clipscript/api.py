@@ -15,7 +15,7 @@ from pathlib import Path
 
 from . import ai as ai_mod
 from . import inbox, phone, qr
-from . import engines, errors, formats, log, models, paths, recorder, secrets_store, speakers, transcribe, winutil
+from . import clips, engines, errors, formats, license as license_mod, log, redact as redact_mod, models, paths, recorder, secrets_store, speakers, transcribe, winutil
 from .jobs import JobManager, ModelDownloads
 from .library import Library
 from .languages import name_of
@@ -44,6 +44,7 @@ class Api:
         self._log = log.setup()
         self._settings = Settings()
         self._lib = Library(self._settings)
+        self._license = license_mod.License()
         self._media = MediaServer(lambda: self._settings.output_dir())
         self._media.start()
         self._remote: dict = {}
@@ -491,11 +492,27 @@ class Api:
         ok = self._lib.save_edits(item_id, segments, speakers or {})
         return {"ok": ok, "saved_at": time.time()}
 
+    def _export_opts(self, opts: dict) -> dict:
+        """What the person asked for in an export, with Pro features checked (raises FriendlyError(pro_required))."""
+        out: dict = {}
+        if opts.get("layout") in formats.LAYOUTS:
+            out["layout"] = opts["layout"]
+        if opts.get("bilingual"):
+            self._license.require("bilingual")
+            out["bilingual"] = str(opts["bilingual"])
+        if opts.get("hide"):
+            self._license.require("redact")
+            out["redact"] = {"kinds": list(self._settings.get("redact_kinds") or redact_mod.KINDS),
+                             "words": redact_mod.split_words(self._settings.get("redact_words"))}
+        if opts.get("digits") in ("keep", "fa", "en"):
+            out["digits"] = opts["digits"]
+        return out
+
     def export_file(self, item_id: str, fmt: str, opts: dict | None = None) -> dict:
         opts = opts or {}
         try:
             p = self._lib.export(item_id, fmt, opts.get("lang", ""), opts.get("timestamps", True),
-                                 opts.get("speakers", True))
+                                 opts.get("speakers", True), self._export_opts(opts))
             if self._settings.get("export_ask_where", True) and opts.get("ask", True):
                 dest = self._save_copy(p)
                 if dest:
@@ -538,8 +555,12 @@ class Api:
 
     def text_for_copy(self, item_id: str, opts: dict | None = None) -> str:
         opts = opts or {}
+        try:
+            eo = self._export_opts(opts)
+        except errors.FriendlyError:
+            eo = {}                       # copying never fails: a Pro-only option is simply ignored here
         return self._lib.text_for_copy(item_id, opts.get("lang", ""), opts.get("timestamps", False),
-                                       opts.get("speakers", True))
+                                       opts.get("speakers", True), eo)
 
     def reveal(self, item_id: str) -> bool:
         p = self._lib.path_of(item_id)
@@ -550,6 +571,82 @@ class Api:
     def open_output_folder(self) -> bool:
         winutil.open_path(self._lib.root())
         return True
+
+    # ------------------------------------------------------------ Pro, clips, imports
+    def license_state(self) -> dict:
+        pay = self._license.pay()
+        return {"status": self._license.status(), "pay": pay, "features": list(license_mod.PRO_FEATURES)}
+
+    def license_activate(self, key: str) -> dict:
+        r = self._license.activate(key or "")
+        return {**r, "state": self.license_state()}
+
+    def license_remove(self) -> dict:
+        self._license.deactivate()
+        return {"ok": True, "state": self.license_state()}
+
+    def pay_refresh(self) -> dict:
+        """Fetch the signed payment page (price, wallet addresses, contact) from the update server."""
+        urls = []
+        try:
+            import clipscript_update_config as c
+            urls = list(getattr(c, "UPDATE_URLS", []))
+        except Exception:  # noqa: BLE001
+            pass
+        urls += [u for u in (self._settings.get("extra_update_urls") or []) if isinstance(u, str)]
+        info = self._license.refresh_pay(urls, self._settings.get("proxy") or "")
+        return {"ok": bool(info), "state": self.license_state()}
+
+    def qr_svg(self, text: str) -> dict:
+        """A QR code for a short text (a wallet address) as an SVG path."""
+        d, side = qr.to_svg_path(qr.encode(str(text or "")[:200]))
+        return {"d": d, "side": side}
+
+    def clip_export(self, item_id: str, start: float, end: float) -> dict:
+        try:
+            self._license.require("clip")
+            item = self._lib.get(item_id)
+            if not item:
+                raise errors.FriendlyError("file_missing")
+            src = Path(item["folder"]) / "audio.mp3"
+            out = clips.cut(src, float(start), float(end), Path(item["folder"]) / "clips", item["title"], engines.ffmpeg_path())
+            winutil.reveal(out)
+            return {"ok": True, "path": str(out)}
+        except errors.FriendlyError as e:
+            return {"ok": False, "error": errors.to_dict(e)}
+        except Exception as e:  # noqa: BLE001
+            self._log.info("clip failed: %s", e)
+            return {"ok": False, "error": errors.to_dict(errors.FriendlyError("clip_failed", details=str(e)))}
+
+    def pick_subtitle_file(self) -> str:
+        try:
+            r = self._dialog("open", file_types=("Subtitle files (*.srt;*.vtt)", "All files (*.*)"))
+            return str(r[0]) if r else ""
+        except Exception as e:  # noqa: BLE001
+            self._log.warning("file dialog failed: %s", e)
+            return ""
+
+    def import_subtitles(self, path: str) -> dict:
+        """Open an existing SRT/VTT file as a transcript, so it can be edited, translated, summarised or exported again."""
+        try:
+            p = Path(path or "")
+            if not p.is_file() or p.suffix.lower() not in (".srt", ".vtt"):
+                raise errors.FriendlyError("subtitle_import", "Choose an .srt or .vtt file.")
+            if p.stat().st_size > 20_000_000:
+                raise errors.FriendlyError("subtitle_import", "The file is larger than 20 MB.")
+            segs = formats.parse_any(p)
+            if len([s for s in segs if s.get("text")]) < 1:
+                raise errors.FriendlyError("subtitle_import", "No lines found in the file.")
+            item = self._lib.import_segments(p.stem, str(p), segs)
+            return {"ok": True, **item}
+        except Exception as e:  # noqa: BLE001
+            self._log.info("subtitle import failed: %s", e)
+            return {"ok": False, "error": errors.to_dict(e if isinstance(e, errors.FriendlyError) else errors.FriendlyError("subtitle_import", details=str(e)))}
+
+    def ai_detect_local(self) -> dict:
+        """Look for Ollama / LM Studio on this PC; switches one on when it is running and has a model."""
+        found = self._ai.detect_local()
+        return {"ok": True, "found": found, "ai": self._ai.state()}
 
     # ------------------------------------------------------------ AI
     def ai_state(self) -> list:
@@ -605,6 +702,8 @@ class Api:
                 return {"ok": True, "chapters": ch}
             if task == "post":
                 kind = opts.get("kind", "")
+                if kind == "minutes":
+                    self._license.require("minutes")
                 text = ai_mod.post(c, segs, kind, rl)
                 self._lib.save_ai(item_id, f"post:{kind}", text)
                 return {"ok": True, "text": text, "kind": kind}

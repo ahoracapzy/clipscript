@@ -8,7 +8,7 @@ import threading
 import uuid
 from pathlib import Path
 
-from . import formats
+from . import formats, persian, redact as redact_mod
 from .util import atomic_write, now_iso, read_json, safe_name, write_json
 
 AI_TEXT = ("summary", "simple", "points")
@@ -53,6 +53,8 @@ class Library:
     # ----- writing -----
     def write_transcript(self, folder: Path, meta: dict, segs: list[dict], speakers: dict | None = None) -> dict:
         segs = formats.clean(segs)
+        if self.settings.get("fa_polish", True):
+            segs = persian.polish_segments(segs, self.settings.get("fa_digits") or "keep")
         old = read_json(folder / "meta.json", {}) or {}
         m = {**old, **meta}
         m.setdefault("id", folder.name)
@@ -67,6 +69,14 @@ class Library:
         self._derive(folder, segs, speakers or {})
         write_json(folder / "meta.json", m)
         return m
+
+    def import_segments(self, title: str, source: str, segs: list[dict], language: str = "") -> dict:
+        """Put lines that already exist (an imported subtitle file) into the library as a normal transcript."""
+        folder = self.new_folder(title, source)
+        meta = {"title": title, "source": source, "source_type": "file", "platform": "file", "language": language,
+                "method": "imported subtitles"}
+        m = self.write_transcript(folder, meta, segs, {})
+        return {"id": folder.name, "title": title, "words": m.get("words", 0)}
 
     def _derive(self, folder: Path, segs, speakers) -> None:
         atomic_write(folder / "transcript.txt", formats.to_text(segs, False, speakers))
@@ -275,51 +285,94 @@ class Library:
         return out
 
     # ----- export -----
-    def export(self, item_id: str, fmt: str, lang: str = "", timestamps: bool = True, speakers: bool = True) -> Path:
+    def _prepare(self, item: dict, lang: str, speakers: bool, opts: dict) -> tuple[list[dict], dict, dict, dict, list[dict] | None]:
+        """The lines, speaker names, meta and AI texts exactly as they should appear in an export.
+        opts: layout, bilingual (translation code), redact {kinds, words}, digits."""
+        segs = item["segments"]
+        if lang and lang in item["ai"]["translations"]:
+            segs = item["ai"]["translations"][lang]
+        spk = dict(item["speakers"]) if speakers else {}
+        if not speakers:
+            segs = [dict(s, speaker=None) for s in segs]
+        meta, ai = item["meta"], item["ai"]
+        trans = None
+        if opts.get("bilingual") and opts["bilingual"] in ai["translations"]:
+            trans = ai["translations"][opts["bilingual"]]
+        if self.settings.get("fa_polish", True):
+            digits = opts.get("digits") or self.settings.get("fa_digits") or "keep"
+            segs = persian.polish_segments(segs, digits)
+            trans = persian.polish_segments(trans, digits) if trans else trans
+        rd = opts.get("redact")
+        if rd:
+            kinds = [k for k in (rd.get("kinds") or redact_mod.KINDS) if k in redact_mod.KINDS]
+            words = list(rd.get("words") or [])
+            segs, _ = redact_mod.redact_segments(segs, kinds, words)
+            if trans:
+                trans, _ = redact_mod.redact_segments(trans, kinds, words)
+            spk = {k: redact_mod.redact_text(v, kinds, words)[0] for k, v in spk.items()}
+            meta = dict(meta, title=redact_mod.redact_text(str(meta.get("title", "")), kinds, words)[0])
+            ai = redact_mod_ai(ai, kinds, words)
+        return segs, spk, meta, ai, trans
+
+    def export(self, item_id: str, fmt: str, lang: str = "", timestamps: bool = True, speakers: bool = True,
+               opts: dict | None = None) -> Path:
+        opts = opts or {}
         item = self.get(item_id)
         if not item:
             raise FileNotFoundError(item_id)
         p = Path(item["folder"])
-        segs = item["segments"]
-        if lang and lang in item["ai"]["translations"]:
-            segs = item["ai"]["translations"][lang]
-        spk = item["speakers"] if speakers else {}
-        if not speakers:
-            segs = [dict(s, speaker=None) for s in segs]
+        segs, spk, meta, ai, trans = self._prepare(item, lang, speakers, opts)
+        layout = opts.get("layout") or self.settings.get("sub_layout") or "standard"
         out_dir = p / "exports"
         out_dir.mkdir(exist_ok=True)
-        stem = safe_name(item["title"]) + (f".{lang}" if lang else "")
+        tag = (f".{lang}" if lang else "") + (f".{opts['bilingual']}" if trans else "") + (".hidden" if opts.get("redact") else "")
+        stem = safe_name(item["title"] if not opts.get("redact") else meta["title"]) + tag
         dest = out_dir / f"{stem}.{fmt}"
-        ai = item["ai"]
         if fmt == "txt":
             atomic_write(dest, formats.to_text(segs, timestamps, spk))
         elif fmt == "srt":
-            atomic_write(dest, formats.to_srt(segs, spk))
+            atomic_write(dest, formats.to_srt_bilingual(segs, trans, spk, layout) if trans else formats.to_srt(segs, spk, layout))
         elif fmt == "vtt":
-            atomic_write(dest, formats.to_vtt(segs, spk))
+            atomic_write(dest, formats.to_vtt_bilingual(segs, trans, spk, layout) if trans else formats.to_vtt(segs, spk, layout))
         elif fmt == "md":
-            atomic_write(dest, formats.to_markdown(item["meta"], segs, ai, spk))
+            atomic_write(dest, formats.to_markdown(meta, segs, ai, spk))
         elif fmt == "json":
-            atomic_write(dest, json.dumps({"meta": item["meta"], "segments": segs, "speakers": spk},
+            atomic_write(dest, json.dumps({"meta": meta, "segments": segs, "speakers": spk},
                                           ensure_ascii=False, indent=2))
         elif fmt == "csv":
             atomic_write(dest, b"\xef\xbb\xbf" + formats.to_csv(segs, spk).encode("utf-8"))
         elif fmt == "html":
-            atomic_write(dest, formats.to_html(item["meta"], segs, ai, spk, timestamps))
+            atomic_write(dest, formats.to_html(meta, segs, ai, spk, timestamps))
         elif fmt == "docx":
-            formats.to_docx(dest, item["meta"], segs, ai, spk, timestamps)
+            formats.to_docx(dest, meta, segs, ai, spk, timestamps)
         else:
             raise ValueError("Unknown format")
         return dest
 
-    def text_for_copy(self, item_id: str, lang: str = "", timestamps: bool = False, speakers: bool = True) -> str:
+    def text_for_copy(self, item_id: str, lang: str = "", timestamps: bool = False, speakers: bool = True,
+                      opts: dict | None = None) -> str:
         item = self.get(item_id)
         if not item:
             return ""
-        segs = item["segments"]
-        if lang and lang in item["ai"]["translations"]:
-            segs = item["ai"]["translations"][lang]
-        return formats.to_text(segs, timestamps, item["speakers"] if speakers else {})
+        segs, spk, _, _, _ = self._prepare(item, lang, speakers, opts or {})
+        return formats.to_text(segs, timestamps, spk)
+
+
+def redact_mod_ai(ai: dict, kinds, words) -> dict:
+    """Hide private details in the AI texts too (summary, notes, chapters, posts). Translations and chat are left out of exports."""
+    def r(v):
+        if isinstance(v, str):
+            return redact_mod.redact_text(v, kinds, words)[0]
+        if isinstance(v, list):
+            return [r(x) for x in v]
+        if isinstance(v, dict):
+            return {k: r(x) for k, x in v.items()}
+        return v
+    out = dict(ai)
+    for k in ("summary", "simple", "points", "chapters", "posts"):
+        if k in out:
+            out[k] = r(out[k])
+    return out
 
 
 def new_id() -> str:

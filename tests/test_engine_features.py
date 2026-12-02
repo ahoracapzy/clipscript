@@ -140,7 +140,7 @@ def test_clean_audio_filter_runs():
 # ---------------------------------------------------------------- word-accurate speaker turns
 def test_speaker_turn_inside_one_line_is_split():
     words = "yes I agree totally no wait I disagree".split()
-    w = [[i * 0.5, i * 0.5 + 0.4, x] for i, x in enumerate(words)]
+    w = [[i * 0.5, i * 0.5 + 0.4, x, 0.93] for i, x in enumerate(words)]   # real speech models add a 4th value: how sure the word is
     s = formats.seg(0, 4, " ".join(words), None, w)
     turns = [(0.0, 2.0, 0), (2.0, 4.0, 1)]                 # voice change at 2.0 s = after "totally"
     out, n = speakers.assign([s], turns)

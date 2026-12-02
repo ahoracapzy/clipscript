@@ -29,13 +29,18 @@ PROVIDERS = [
     {"id": "openai", "name": "OpenAI", "base": "https://api.openai.com/v1", "model": "gpt-4o-mini",
      "key_url": "https://platform.openai.com/api-keys", "free": False},
     {"id": "custom", "name": "Custom (OpenAI-compatible)", "base": "", "model": "", "key_url": "", "free": False},
+    # AI that runs on this PC: free, private, no key, works without internet. Only used after "Find on this PC" turned it on.
+    {"id": "ollama", "name": "Ollama (on this PC)", "base": "http://localhost:11434/v1", "model": "",
+     "key_url": "https://ollama.com/download", "free": True, "local": True},
+    {"id": "lmstudio", "name": "LM Studio (on this PC)", "base": "http://localhost:1234/v1", "model": "",
+     "key_url": "https://lmstudio.ai", "free": True, "local": True},
 ]
 BY_ID = {p["id"]: p for p in PROVIDERS}
 # When a provider says "busy" (HTTP 503) we wait and retry, then try these sister models before giving up.
 FALLBACK_MODELS = {"gemini": ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.1-flash-lite"]}
 RETRY_WAITS = (3, 8)
 CHUNK_CHARS = 11000
-POST_KINDS = ("caption", "thread", "blog", "notes", "quiz", "script")
+POST_KINDS = ("caption", "thread", "blog", "notes", "quiz", "script", "minutes")
 
 
 class AIClient:
@@ -61,14 +66,56 @@ class AIClient:
         out = []
         for p in self.order():
             out.append({"id": p["id"], "name": p["name"], "model": self._model(p), "base": self._base(p),
-                        "has_key": secrets_store.has("key_" + p["id"]), "enabled": p["id"] not in disabled,
+                        "has_key": self._has_key(p), "local": bool(p.get("local")), "enabled": p["id"] not in disabled,
                         "key_url": p["key_url"], "free": p["free"], "custom": p["id"] == "custom"})
         return out
 
+    def _local_on(self, p) -> bool:
+        return bool(p.get("local")) and p["id"] in (self.settings.get("ai_local") or [])
+
+    def _has_key(self, p) -> bool:
+        return self._local_on(p) or (not p.get("local") and secrets_store.has("key_" + p["id"]))
+
     def usable(self) -> list[dict]:
         disabled = set(self.settings.get("ai_disabled") or [])
-        return [p for p in self.order() if p["id"] not in disabled and secrets_store.has("key_" + p["id"])
+        return [p for p in self.order() if p["id"] not in disabled and self._has_key(p)
                 and self._base(p) and self._model(p)]
+
+    def detect_local(self) -> list[dict]:
+        """Look for Ollama / LM Studio on this PC. When one answers and has a model, switch it on.
+        Returns [{"id", "name", "found", "models", "model"}]."""
+        out, on = [], list(self.settings.get("ai_local") or [])
+        models_cfg = dict(self.settings.get("ai_models") or {})
+        changed = False
+        for p in PROVIDERS:
+            if not p.get("local"):
+                continue
+            found, models = self._local_models(p)
+            chosen = models_cfg.get(p["id"]) if models_cfg.get(p["id"]) in models else (pick_local_model(models) if models else "")
+            if found and chosen:
+                if p["id"] not in on:
+                    on.append(p["id"])
+                    changed = True
+                if models_cfg.get(p["id"]) != chosen:
+                    models_cfg[p["id"]] = chosen
+                    changed = True
+            out.append({"id": p["id"], "name": p["name"], "found": found, "models": models[:60], "model": chosen})
+        if changed:
+            self.settings.update({"ai_local": on, "ai_models": models_cfg})
+        return out
+
+    def _local_models(self, p) -> tuple[bool, list[str]]:
+        base = self._base(p)
+        try:
+            req = urllib.request.Request(base + "/models", headers={"User-Agent": "Clipscript/1.0"})
+            # a plain opener: this server is on this PC, a proxy must never be used for it
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=2.5) as r:
+                data = json.load(r)
+            ids = [m.get("id", "") for m in data.get("data", []) if m.get("id")]
+            ids = [i for i in ids if not re.search(r"embed|rerank|whisper|bge-|nomic", i, re.I)]
+            return True, sorted(set(ids))
+        except Exception:  # noqa: BLE001
+            return False, []
 
     def any_key(self) -> bool:
         return bool(self.usable())
@@ -83,10 +130,12 @@ class AIClient:
         body = {"model": model or self._model(p), "messages": messages, "temperature": temperature}
         if max_tokens:
             body["max_tokens"] = max_tokens
+        local = bool(p.get("local"))
         req = urllib.request.Request(self._base(p) + "/chat/completions", json.dumps(body).encode("utf-8"), {
-            "Content-Type": "application/json", "Authorization": "Bearer " + secrets_store.get("key_" + p["id"]),
+            "Content-Type": "application/json", "Authorization": "Bearer " + ("local" if local else secrets_store.get("key_" + p["id"])),
             "User-Agent": "Clipscript/1.0"})
-        with self._opener().open(req, timeout=75) as r:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({})) if local else self._opener()
+        with opener.open(req, timeout=600 if local else 75) as r:
             data = json.load(r)
         return (data["choices"][0]["message"]["content"] or "").strip()
 
@@ -108,7 +157,7 @@ class AIClient:
 
     def chat(self, messages, only: str | None = None, max_tokens: int | None = None, temperature: float = 0.3):
         providers = [BY_ID[only]] if only else self.usable()
-        if not providers or (only and not secrets_store.has("key_" + only)):
+        if not providers or (only and not self._has_key(BY_ID[only])):
             raise FriendlyError("ai_no_key")
         errs, codes = [], []
         for p in providers:
@@ -156,6 +205,8 @@ class AIClient:
 
     def list_models(self, pid: str) -> list[str]:
         p = BY_ID[pid]
+        if p.get("local"):
+            return self._local_models(p)[1]
         key = secrets_store.get("key_" + pid)
         if not key or not self._base(p):
             return []
@@ -172,6 +223,16 @@ class AIClient:
 
 
 # ---------- prompt helpers ----------
+def pick_local_model(models: list[str]) -> str:
+    """A sensible default among the models someone installed: multilingual instruction models first, small ones last."""
+    prefs = ("qwen3", "qwen2.5", "gemma3", "gemma2", "llama3.3", "llama3.2", "llama3.1", "mistral", "phi4", "phi3")
+    for pref in prefs:
+        for m in models:
+            if m.lower().startswith(pref) or ("/" in m and pref in m.lower()):
+                return m
+    return models[0] if models else ""
+
+
 def blocks(segs, max_chars: int = 320) -> list[tuple[float, str]]:
     """Merge segments into timestamped blocks to keep prompts compact."""
     out: list[list] = []
@@ -291,6 +352,9 @@ POST_PROMPTS = {
     "notes": "Write clear study notes: headings, bullet points, and a short glossary of important terms. Use Markdown.",
     "quiz": "Write 6 quiz questions with answers to test understanding of this video. Mix multiple choice and short "
             "answer. Put the answers at the end.",
+    "minutes": "Write meeting minutes from this recording: a one-line purpose, who took part (if names are said), the "
+               "decisions made, then a table of action items (task | owner | deadline when mentioned), then open "
+               "questions. Only use what was actually said; write 'not mentioned' instead of guessing. Use Markdown.",
     "script": "Write a punchy 45-second short-form video script based on the best idea here: hook (first 3 seconds), "
               "body, closing line. Add on-screen text suggestions in brackets.",
 }

@@ -349,6 +349,83 @@ const ok = (c, m) => { n++; if (!c) { fails.push(m); console.log('FAIL', m); } }
   ok(await p.evaluate(() => window.DemoBackend._D.ph === null), 'closing the window stops the phone link');
   ok(p.errs.length === 0, 'no errors in the phone dialog: ' + p.errs.join('|'));
 
+
+  /* ---- Pro: key, price, wallet addresses ---- */
+  p = await mk('#/settings/pro');
+  await p.waitForSelector('#proKey');
+  ok((await txt(p, '.banner')).includes('free plan'), 'Pro page starts on the free plan');
+  ok(await p.locator('.pro-coin').count() === 2, 'both wallet addresses from the signed page are listed');
+  ok((await txt(p, '.pro-price')).includes('24'), 'the price is shown');
+  ok(await p.locator('.notes li').count() === 4, 'four Pro features are listed');
+  await p.click('[data-copyaddr="0"]'); await p.waitForTimeout(150);
+  ok((await p.evaluate(() => navigator.clipboard.readText())).startsWith('TXYZ'), 'Copy address copies the TRC20 address');
+  await p.click('[data-qr="1"]'); await p.waitForSelector('[data-qrbox="1"] svg');
+  ok(await p.locator('[data-qrbox="1"] path').getAttribute('d') !== '', 'QR for the address is drawn');
+  await p.click('#proOrder'); await p.waitForTimeout(150);
+  ok((await p.evaluate(() => navigator.clipboard.readText())).includes('Transaction ID'), 'order message is copied');
+  await p.fill('#proKey', 'CS1.bad.key'); await p.click('#proAct'); await p.waitForTimeout(300);
+  ok((await txt(p, '#proRes')).includes('not valid'), 'a wrong key shows a clear message');
+  ok(await p.locator('#proRemove').count() === 0, 'a wrong key does not unlock anything');
+  ok(p.errs.length === 0, 'no errors on the Pro page: ' + p.errs.join('|'));
+
+  /* ---- Pro features are refused with a path to the Pro page, then work after activation ---- */
+  p = await mk('#/item/demo-1');
+  await p.waitForSelector('.srow');
+  await p.evaluate(async () => { await window.DemoBackend.ai_run('demo-1', 'translate', { lang: 'es' }); });
+  await p.reload(); await p.waitForSelector('.srow');
+  await p.click('#wsExport'); await p.waitForSelector('.menu');
+  ok((await txt(p, '.menu')).includes('SRT with'), 'export menu offers two-language subtitles once a translation exists');
+  await p.locator('.menu button', { hasText: 'SRT with' }).first().click(); await p.waitForTimeout(300);
+  ok(await p.locator('.toast', { hasText: 'Pro feature' }).count() === 1, 'two-language export without a key says it is Pro');
+  await p.click('.toast .btn, .toast button'); await p.waitForTimeout(400);
+  ok(p.url().includes('#/settings/pro'), 'the toast leads to the Pro page');
+  await p.fill('#proKey', 'CS1.abc.def'); await p.click('#proAct'); await p.waitForSelector('#proRemove');
+  ok((await txt(p, '.banner')).includes('Pro is active') || (await txt(p, '.banner')).includes('Pro is active'.replace('Pro', 'Clipscript Pro')), 'a valid key switches Pro on');
+  ok(await p.locator('#proKey').count() === 0, 'key box disappears once active');
+  await p.goto(BASE + '#/item/demo-1'); await p.waitForSelector('.srow');
+  ok(p.errs.length === 0, 'no errors after activation: ' + p.errs.join('|'));
+
+  /* ---- with Pro on: bilingual export, hide details, clip ---- */
+  p = await mk('#/home');
+  await p.evaluate(async () => { const B = window.DemoBackend; await B.license_activate('CS1.abc.def'); await B.ai_run('demo-1', 'translate', { lang: 'es' }); });
+  await p.evaluate(() => { location.hash = '#/item/demo-1'; }); await p.waitForSelector('.srow'); await p.waitForTimeout(300);
+  await p.click('#wsExport'); await p.waitForSelector('.menu');
+  await p.locator('.menu button', { hasText: 'VTT with' }).first().click(); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => window.DemoBackend._D.lastExport.o.bilingual) === 'es', 'two-language export sends the language');
+  ok(await p.locator('.toast', { hasText: 'Pro feature' }).count() === 0, 'no Pro warning when licensed');
+  await p.click('#wsExport'); await p.waitForSelector('.menu');
+  await p.locator('.menu button', { hasText: 'Hide private details' }).click(); await p.waitForSelector('.menu button.on');
+  await p.locator('.menu button', { hasText: 'DOCX, .docx, Word' }).first().click().catch(() => {});
+  await p.locator('.menu button', { hasText: '.txt' }).first().click(); await p.waitForTimeout(250);
+  ok(await p.evaluate(() => window.DemoBackend._D.lastExport.o.hide) === true, 'hide-details switch is sent with the export');
+  await p.click('.srow:nth-child(2) .txt', { button: 'right' }); await p.waitForSelector('.menu');
+  ok((await txt(p, '.menu')).includes('audio clip'), 'right-click on a line offers an audio clip');
+  await p.locator('.menu button').first().click(); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => window.DemoBackend._D.lastClip && window.DemoBackend._D.lastClip.length === 2), 'the clip request carries start and end');
+  ok(p.errs.length === 0, 'no errors in Pro actions: ' + p.errs.join('|'));
+
+  /* ---- import subtitles, text options, local AI ---- */
+  p = await mk('#/library');
+  await p.click('#importSub'); await p.waitForTimeout(500);
+  ok(p.url().includes('#/item/imp-'), 'importing a subtitle file opens it as a transcript');
+  ok((await p.locator('.srow').count()) === 2, 'imported lines appear');
+  p = await mk('#/settings/general');
+  ok(await p.locator('#layoutSeg').count() === 1 && await p.locator('#digSeg').count() === 1 && await p.locator('#swFa').count() === 1, 'text and subtitle options are in Settings');
+  await p.click('#layoutSeg [data-v="social"], #layoutSeg button:nth-child(2)'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => window.DemoBackend._D.settings.sub_layout) === 'social', 'subtitle shape is saved');
+  await p.locator('[data-rk="phone"]').evaluate((e) => e.click()); await p.waitForTimeout(200);
+  ok(!(await p.evaluate(() => window.DemoBackend._D.settings.redact_kinds)).includes('phone'), 'a hide-kind can be switched off');
+  ok(p.errs.length === 0, 'no errors in text options: ' + p.errs.join('|'));
+  p = await mk('&ollama#/settings/ai');
+  ok(await p.locator('.prov[data-pid="ollama"] [data-find]').count() === 1, 'local AI card has Find on this PC');
+  ok(await p.locator('.prov[data-pid="ollama"] [data-key]').count() === 0, 'local AI asks for no key');
+  await p.click('.prov[data-pid="ollama"] [data-find]'); await p.waitForTimeout(500);
+  ok((await txt(p, '.prov[data-pid="ollama"]')).includes('qwen3:8b') || await p.locator('.prov[data-pid="ollama"] input[data-model]').inputValue() === 'qwen3:8b', 'a found local model is filled in');
+  ok(p.errs.length === 0, 'no errors in local AI: ' + p.errs.join('|'));
+  p = await mk('&nopay#/settings/pro');
+  await p.waitForSelector('#proRetry');
+  ok(await p.locator('#proKey').count() === 1, 'without payment details the key box still works');
+
   await browser.close();
   console.log(`${n} checks, ${fails.length} failed`);
   process.exit(fails.length ? 1 : 0);

@@ -49,6 +49,15 @@ not uploaded anywhere and you do not need an account.
 | **Listen: natural voice audio** | Turn the transcript, a translation or the summary into an MP3 read by a natural, human-sounding AI voice (six voices, uses your free Gemini key). |
 | **Repurpose a video** | Turn a transcript into a social caption, thread, blog post, show notes, quiz or short script. |
 | **Ask the video** | Ask questions about the transcript and get answers with timestamps you can click. |
+| **AI on your own PC (Ollama, LM Studio)** | Press "Find on this PC": summaries, translation and rewrites run with a local model, free, private and without internet. No key needed. |
+| **Persian and Arabic text tidy-up** | Fixes Arabic letters (ي ك), half-spaces after می and before ها, punctuation and digits, offline. |
+| **Subtitle shapes** | Standard (2 lines), short one-line subtitles for vertical social videos, or wide. |
+| **Open an existing subtitle file** | Import an SRT or VTT file to edit it, translate it, summarise it or export it again. |
+| **Self-healing downloader** | If a site changes, Clipscript tries several YouTube clients, the newest official yt-dlp (also the nightly channel) and finally reads the media address the page itself plays from. |
+| **Two-language subtitles (Pro)** | Original and translation together in one SRT or VTT file. |
+| **Hide private details (Pro)** | Blank out e-mails, phone numbers, bank cards, IBANs, links and names you list before you share a transcript. |
+| **Audio clips (Pro)** | Right-click lines and save that part as its own MP3. |
+| **Meeting minutes (Pro)** | Decisions and action items from a recording. |
 | **Export formats** | TXT, Word (.docx), Markdown, HTML page, CSV spreadsheet, SRT, VTT, JSON, plus an MP3 of the audio. |
 | **Your own word list** | Add names, brands and technical terms in Settings so the speech model spells them correctly. |
 | **Whole folders** | Pick a folder and Clipscript queues every audio and video file inside it. |
@@ -733,7 +742,7 @@ On an NVIDIA graphics card with the CUDA 12 libraries installed, Clipscript can 
 Transcribing files that are already on your PC works fully offline once a speech model is downloaded. Downloading from video sites, AI extras (summary, translation, natural voice) and update checks need the internet.
 
 ### Is it really free? Is there an account?
-It is free and open source (MIT license) and needs no account. AI extras use your own free key from a provider such as Google Gemini; their free-tier limits apply.
+It is free and open source (MIT license) and needs no account. Transcription, editing, subtitles, translation, exports and updates are free. A small paid **Pro** license (one payment, paid in crypto) adds extras such as two-language subtitles, hiding private details, audio clips and meeting minutes. AI extras use your own free key from a provider such as Google Gemini, or a local model; their limits apply.
 
 ### What is Whisper, and how accurate is it?
 Whisper is OpenAI's open speech-recognition model. Clipscript runs it through faster-whisper. Clear speech is usually very accurate; names, jargon and noisy audio are harder, which is why the editor has find and replace and the **Best** quality option.

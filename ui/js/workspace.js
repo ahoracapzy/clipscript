@@ -85,16 +85,41 @@ function copyMenu(anchor) {
 }
 function exportMenu(anchor) {
   const lang = W.view;
-  const f = (fmt, label, sub) => ({ label, sub, icon: fmt === 'docx' ? 'doc' : 'file', onClick: async () => {
+  const f = (fmt, label, sub, extra) => ({ label, sub, icon: fmt === 'docx' ? 'doc' : 'file', onClick: async () => {
     await flushSave();
-    const r = await api.export_file(W.id, fmt, { lang, timestamps: S.settings.show_timestamps !== false, speakers: true });
+    const r = await api.export_file(W.id, fmt, { lang, timestamps: S.settings.show_timestamps !== false, speakers: true, hide: !!W.hide, ...(extra || {}) });
     if (r.ok) toast(t('ws.exported', { name: r.path.split(/[\\/]/).pop() }), { kind: 'ok', action: { label: t('ws.show'), fn: () => (r.saved_as ? api.reveal_path(r.path) : api.reveal(W.id)) } });
-    else toast(tOr('err.' + r.error.code + '.title', r.error.title), { kind: 'bad' });
+    else if (!proToast(r.error)) toast(tOr('err.' + r.error.code + '.title', r.error.title), { kind: 'bad' });
   } });
+  const trs = Object.keys((W.item.ai && W.item.ai.translations) || {}).filter((c) => c !== lang);
+  const bi = trs.length
+    ? trs.slice(0, 4).flatMap((c) => ['srt', 'vtt'].map((fmt) => f(fmt, t('exp.bi', { fmt: fmt.toUpperCase(), lang: langName(c) }), '+', { bilingual: c })))
+    : [{ label: t('exp.bi.none'), icon: 'globe', onClick: () => toast(t('exp.bi.hint'), { kind: 'info' }) }];
   showMenu(anchor, [f('txt', t('fmt.txt'), '.txt'), f('docx', t('fmt.docx'), '.docx'), f('md', t('fmt.md'), '.md'), { hr: true },
     f('html', t('fmt.html'), '.html'), f('csv', t('fmt.csv'), '.csv'), { hr: true },
     f('srt', t('fmt.srt'), '.srt'), f('vtt', t('fmt.vtt'), '.vtt'), f('json', t('fmt.json'), '.json'),
+    { hr: true }, { header: t('exp.pro') }, ...bi,
+    { label: t('exp.hide'), icon: 'shield', on: !!W.hide, onClick: () => { W.hide = !W.hide; toast(t(W.hide ? 'exp.hide.on' : 'exp.hide.off'), { kind: 'info' }); exportMenu(anchor); } },
     { hr: true }, { label: t('ws.audio.save'), icon: 'headphones', onClick: () => { if (W.item.has_audio) { api.reveal(W.id); toast(t('ws.audio.where'), { kind: 'info' }); } else toast(t('ws.audio.none'), { kind: 'info' }); } }]);
+}
+
+/* ----- audio clip from the selected lines (right-click) ----- */
+function rowIndexOf(node) { const el = node && (node.nodeType === 1 ? node : node.parentElement); const r = el && el.closest ? el.closest('.srow') : null; return r ? +r.dataset.i : -1; }
+function clipMenu(e) {
+  const row = e.target.closest && e.target.closest('.srow'); if (!row || readOnly()) return;
+  e.preventDefault();
+  const sel = window.getSelection(); let a = +row.dataset.i, b = a;
+  if (sel && !sel.isCollapsed) { const x = rowIndexOf(sel.anchorNode), y = rowIndexOf(sel.focusNode); if (x >= 0 && y >= 0) { a = Math.min(x, y); b = Math.max(x, y); } }
+  const segs = viewSegs(); if (!segs[a] || !segs[b]) return;
+  const anchor = document.createElement('span'); anchor.style.cssText = `position:fixed;left:${e.clientX}px;top:${e.clientY}px;width:1px;height:1px`; document.body.appendChild(anchor);
+  showMenu(anchor, [{ label: t(a === b ? 'ws.clip.line' : 'ws.clip.sel', { n: b - a + 1 }), icon: 'headphones', onClick: async () => {
+    if (!W.item.has_audio) { toast(t('ws.audio.none'), { kind: 'info' }); return; }
+    await flushSave();
+    const r = await api.clip_export(W.id, segs[a].start, segs[b].end);
+    if (r.ok) toast(t('ws.clip.done'), { kind: 'ok', action: { label: t('ws.show'), fn: () => api.reveal_path(r.path) } });
+    else if (!proToast(r.error)) toast(tOr('err.' + r.error.code + '.title', r.error.title), { kind: 'bad' });
+  } }]);
+  setTimeout(() => anchor.remove(), 0);
 }
 
 /* ----- save / undo ----- */
@@ -203,6 +228,7 @@ function renderRows() {
   $$('.ts', box).forEach((b) => { b.onclick = () => seek(+b.dataset.t, true); });
   $$('.spk', box).forEach((b) => { b.onclick = () => speakerMenu(b, +b.dataset.spk); });
   if (!ro) $$('.txt', box).forEach(bindRow);
+  box.oncontextmenu = clipMenu;
   W.activeIdx = -1; highlightActive(); paintFind();
 }
 function bindRow(el) {

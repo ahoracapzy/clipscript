@@ -87,11 +87,17 @@ Views.library = {
     const root = $('#view-library');
     root.innerHTML = `<div class="page">
       <div class="page-head"><h1>${esc(t('nav.library'))}</h1><span class="faint" id="libCount"></span><span class="grow"></span>
-        <button class="btn" id="zipAll" ${''}>${ic('download')}${esc(t('lib.zip'))}${ic('down')}</button><button class="btn" id="openFolder">${ic('folder')}${esc(t('lib.folder'))}</button><a class="btn primary" href="#/home">${ic('plus')}${esc(t('lib.new'))}</a></div>
+        <button class="btn" id="zipAll" ${''}>${ic('download')}${esc(t('lib.zip'))}${ic('down')}</button><button class="btn" id="importSub">${ic('file')}${esc(t('lib.import'))}</button><button class="btn" id="openFolder">${ic('folder')}${esc(t('lib.folder'))}</button><a class="btn primary" href="#/home">${ic('plus')}${esc(t('lib.new'))}</a></div>
       <div class="toolbar"><label class="searchbox">${ic('search')}<input class="input" id="libQ" type="search" placeholder="${esc(t('lib.search'))}" aria-label="${esc(t('lib.search'))}" value="${esc(L.q)}"></label>
         <button class="chipbtn ${L.starred ? 'on' : ''}" id="libStar" aria-pressed="${L.starred}">${ic('star')}${esc(t('lib.starred'))}</button>
         <select class="select" id="libSort" aria-label="${esc(t('lib.sort'))}">${['newest', 'title', 'duration'].map((k) => `<option value="${k}" ${L.sort === k ? 'selected' : ''}>${esc(t('lib.sort.' + k))}</option>`).join('')}</select></div>
       <div id="libGrid">${L.loaded ? '' : '<div class="skel" style="height:120px"></div>'}</div></div>`;
+    $('#importSub').onclick = async () => {
+      const f = await api.pick_subtitle_file(); if (!f) return;
+      const r = await api.import_subtitles(f);
+      if (r.ok) { toast(t('lib.import.done', { title: r.title }), { kind: 'ok' }); go('#/item/' + r.id); }
+      else toast(tOr('err.' + r.error.code + '.title', r.error.title), { kind: 'bad' });
+    };
     $('#libQ').oninput = debounce((e) => { L.q = e.target.value; loadLibrary(); }, 180);
     $('#libSort').onchange = (e) => { L.sort = e.target.value; loadLibrary(); };
     $('#openFolder').onclick = () => api.open_output_folder();

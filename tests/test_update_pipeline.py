@@ -37,6 +37,9 @@ def test_full_release_and_update(tmp_path):
     _run(dev, env, "tools/release.py", "init", "--url", "https://127.0.0.1:8765/clipscript/", "--no-backup")
     cfg = (dev / "clipscript_update_config.py").read_text()
     assert "PUBLIC_KEYS = [\"" in cfg
+    vf = dev / "clipscript" / "version.py"                  # the story below starts at 1.0.0 whatever the real version is
+    import re as _re
+    vf.write_text(_re.sub(r'__version__ = "[^"]+"', '__version__ = "1.0.0"', vf.read_text()))
     shutil.copytree(dev, installed)                       # the copy a user already has (old version, same keys)
     cfg_http = cfg.replace("https://127", "http://127")   # only for this test: plain http on localhost
     (installed / "clipscript_update_config.py").write_text(cfg_http)

@@ -26,11 +26,18 @@ DEFAULTS: dict = {
     "ai_models": {},
     "ai_bases": {},
     "ai_disabled": [],
+    "ai_local": [],                # local AI servers (ollama, lmstudio) that "Find on this PC" switched on
+    "fa_polish": True,             # Persian / Arabic text clean-up (letters, spacing, half-spaces, punctuation)
+    "fa_digits": "keep",           # keep | fa (۱۲۳) | en (123)
+    "sub_layout": "standard",      # subtitle shape: standard (2 lines of 42) | social (1 short line) | wide
+    "redact_kinds": ["email", "phone", "card"],
+    "redact_words": "",            # names or words that "Hide private details" always blanks out
     "proxy": "",
     "cookies_browser": "",         # "", firefox, edge, chrome, brave
     "cookies_file": "",
     "hf_endpoint": "",
     "auto_update_engines": True,
+    "page_sniffer": True,             # last resort: find the media address the page itself plays from
     "auto_refresh_downloader": True,  # if every download method fails, fetch the newest official yt-dlp
     "extra_update_urls": [],
     "clipboard_watch": True,
@@ -58,6 +65,8 @@ _ENUMS = {
     "cookies_browser": {"", "firefox", "edge", "chrome", "brave"},
     "audio_kbps": {64, 128, 192},
     "device": {"auto", "cpu", "cuda"},
+    "fa_digits": {"keep", "fa", "en"},
+    "sub_layout": {"standard", "social", "wide"},
 }
 
 
@@ -94,14 +103,14 @@ class Settings:
                     continue
                 if k in _ENUMS and v not in _ENUMS[k]:
                     continue
-                if k in ("keep_audio", "auto_update_engines", "clipboard_watch", "welcome_done", "show_timestamps", "intro_anim", "alert_done", "watch_on", "auto_refresh_downloader", "export_ask_where", "word_timing", "clean_audio"):
+                if k in ("keep_audio", "auto_update_engines", "clipboard_watch", "welcome_done", "show_timestamps", "intro_anim", "alert_done", "watch_on", "auto_refresh_downloader", "page_sniffer", "fa_polish", "export_ask_where", "word_timing", "clean_audio"):
                     v = bool(v)
                 if k == "extras" and isinstance(v, dict):
                     merged = dict(self._data["extras"])
                     merged.update({a: bool(b) for a, b in v.items() if a in DEFAULTS["extras"]})
                     v = merged
                 if k in ("proxy", "hf_endpoint", "output_dir", "cookies_file", "translate_to",
-                         "reply_language", "default_language", "ui_language", "watch_folder", "record_device"):
+                         "reply_language", "default_language", "ui_language", "watch_folder", "record_device", "redact_words"):
                     v = str(v or "").strip()[:600]
                 if k == "vocab":
                     v = ", ".join(x.strip() for x in re.split(r"[,\n;\u060c]+", str(v or "")) if x.strip())[:600]

@@ -128,7 +128,7 @@ def test_all_engines_failing_triggers_refresh_once(data, monkeypatch):
             raise RuntimeError("ERROR: [youtube] x: Unable to extract something")
         return "ok"
 
-    def fake_refresh(settings, force=False):
+    def fake_refresh(settings, force=False, nightly=False):
         calls["refresh"] += 1
         return {"ok": True, "installed": True, "to": "9"}
     monkeypatch.setattr(engines, "refresh_downloader", fake_refresh)
@@ -224,3 +224,43 @@ def test_updater_refuses_unsafe_component_names(tmp_path):
     for name, ver in (("../x", "1.0.0"), ("app", "../../1"), ("a/b", "1.0.0"), ("app", "1.0.0/../..")):
         with pytest.raises(clipscript_updater.UpdateError):
             u._install_zip(name, ver, tmp_path / "none.zip")
+
+
+def test_nightly_is_used_only_when_stable_is_not_newer(data, monkeypatch):
+    seen = []
+    stable = make_wheel("2026.10.10")
+    night = make_wheel("2026.10.10.233141")
+
+    def fake_stable(proxy):
+        seen.append("stable")
+        return {"version": "2026.10.10", "blobs": [stable], "source": "PyPI"}
+
+    def fake_night(proxy):
+        seen.append("nightly")
+        return {"version": "2026.10.10.233141", "blobs": [night], "source": "GitHub nightly"}
+    monkeypatch.setattr(enginefetch, "_from_pypi", fake_stable)
+    monkeypatch.setattr(enginefetch, "_from_github", lambda proxy: (_ for _ in ()).throw(OSError("off")))
+    monkeypatch.setattr(enginefetch, "_from_nightly", fake_night)
+    # normal refresh: stable is not newer -> nothing installed, nightly never contacted
+    r = enginefetch.refresh("2026.10.10")
+    assert r["ok"] and not r["installed"] and seen == ["stable"]
+    # after a real failure: nightly gets installed
+    seen.clear()
+    r = enginefetch.refresh("2026.10.10", nightly=True)
+    assert r["installed"] and r["to"] == "2026.10.10.233141" and r["source"] == "GitHub nightly"
+    assert (data / "components" / "yt-dlp" / "2026.10.10.233141" / "yt_dlp" / "version.py").is_file()
+
+
+def test_nightly_not_newer_reports_already_newest(data, monkeypatch):
+    monkeypatch.setattr(enginefetch, "_from_pypi", lambda proxy: {"version": "2026.10.10", "blobs": [b""], "source": "PyPI"})
+    monkeypatch.setattr(enginefetch, "_from_github", lambda proxy: (_ for _ in ()).throw(OSError("off")))
+    monkeypatch.setattr(enginefetch, "_from_nightly", lambda proxy: {"version": "2026.10.09.100000", "blobs": [b""], "source": "GitHub nightly"})
+    r = enginefetch.refresh("2026.10.10", nightly=True)
+    assert r["ok"] and not r["installed"]
+
+
+def test_nightly_version_with_time_part_is_valid():
+    assert enginefetch.valid_version("2026.10.10.233141")
+    assert not enginefetch.valid_version("2026.10.10.1234567")
+    assert enginefetch.vkey("2026.10.10.233141") > enginefetch.vkey("2026.10.10")
+    assert enginefetch.vkey("2026.10.09.235959") < enginefetch.vkey("2026.10.10")

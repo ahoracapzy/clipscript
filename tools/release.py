@@ -69,6 +69,13 @@ def make_keypair() -> tuple[str, str]:
     return base64.b64encode(priv).decode(), base64.b64encode(pub).decode()
 
 
+def public_of(private_b64: str) -> str:
+    from cryptography.hazmat.primitives import serialization as s
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    k = Ed25519PrivateKey.from_private_bytes(base64.b64decode(private_b64))
+    return base64.b64encode(k.public_key().public_bytes(s.Encoding.Raw, s.PublicFormat.Raw)).decode()
+
+
 def sign_bytes(data: bytes, private_b64: str) -> str:
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     k = Ed25519PrivateKey.from_private_bytes(base64.b64decode(private_b64))

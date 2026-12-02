@@ -7,6 +7,9 @@ getting stuck even if they never update Clipscript and even if your own update s
      that PyPI publishes for that exact file.
   2. GitHub (yt-dlp's own release page): the single-file release, checked against the SHA2-256SUMS file
      published in the same release.
+  3. Only when a download really failed AND the stable release is not newer than what we already have: the official
+     NIGHTLY channel (github.com/yt-dlp/yt-dlp-nightly-builds), which gets site fixes days before a stable release.
+     Same checksum rule as above.
 
 The files are unpacked into the same place the signed engine packs use (<data>/components/yt-dlp/<version>/), so the
 existing start-up code loads them and the existing rollback code removes them again if they ever fail to start.
@@ -29,6 +32,7 @@ from . import log, paths
 
 PYPI_JSON = "https://pypi.org/pypi/{}/json"
 GITHUB_LATEST = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest"
+NIGHTLY_LATEST = "https://api.github.com/repos/yt-dlp/yt-dlp-nightly-builds/releases/latest"
 ALLOWED_TOP = ("yt_dlp", "yt_dlp_ejs")
 MAX_DOWNLOAD = 80_000_000
 COOLDOWN_SECONDS = 6 * 3600          # automatic attempts at most every 6 hours
@@ -38,7 +42,7 @@ class RefreshError(Exception):
     pass
 
 
-_VERSION_RE = re.compile(r"^\d{4}\.\d{1,2}\.\d{1,2}(\.\d{1,3})?$")
+_VERSION_RE = re.compile(r"^\d{4}\.\d{1,2}\.\d{1,2}(\.\d{1,6})?$")
 
 
 def valid_version(v: str) -> bool:
@@ -100,8 +104,8 @@ def _from_pypi(proxy: str) -> dict:
     return {"version": main["version"], "blobs": blobs, "source": "PyPI"}
 
 
-def _from_github(proxy: str) -> dict:
-    rel = json.loads(_get(GITHUB_LATEST, proxy, limit=2_000_000))
+def _from_github(proxy: str, url: str = GITHUB_LATEST, label: str = "GitHub") -> dict:
+    rel = json.loads(_get(url, proxy, limit=2_000_000))
     assets = {a.get("name"): a.get("browser_download_url") for a in rel.get("assets") or []}
     if "yt-dlp" not in assets or "SHA2-256SUMS" not in assets:
         raise RefreshError("The GitHub release has no single-file build or checksum list.")
@@ -115,7 +119,11 @@ def _from_github(proxy: str) -> dict:
     if not want or _sha256(blob) != want:
         raise RefreshError("The downloaded yt-dlp does not match the release checksum.")
     version = str(rel.get("tag_name") or "").lstrip("v")
-    return {"version": version, "blobs": [blob], "source": "GitHub"}
+    return {"version": version, "blobs": [blob], "source": label}
+
+
+def _from_nightly(proxy: str) -> dict:
+    return _from_github(proxy, NIGHTLY_LATEST, "GitHub nightly")
 
 
 # ---------------------------------------------------------------- unpack and install
@@ -201,12 +209,15 @@ def due() -> bool:
     return time.time() - _last_attempt() >= COOLDOWN_SECONDS
 
 
-def refresh(current_version: str, proxy: str = "", bad: list[str] | None = None) -> dict:
+def refresh(current_version: str, proxy: str = "", bad: list[str] | None = None, nightly: bool = False) -> dict:
     """Fetch and install a NEWER official yt-dlp. Returns
-    {"ok": bool, "installed": bool, "from": str, "to": str, "source": str, "message": str}."""
+    {"ok": bool, "installed": bool, "from": str, "to": str, "source": str, "message": str}.
+    nightly=True adds the official nightly channel as a last source (used only when a download really failed)."""
     _stamp()
     errors: list[str] = []
-    for fetch in (_from_pypi, _from_github):
+    newest_seen = ""
+    sources = [_from_pypi, _from_github] + ([_from_nightly] if nightly else [])
+    for fetch in sources:
         try:
             got = fetch(proxy)
         except Exception as e:  # noqa: BLE001
@@ -218,6 +229,9 @@ def refresh(current_version: str, proxy: str = "", bad: list[str] | None = None)
             errors.append("a source gave an unexpected version")
             continue
         if vkey(ver) <= vkey(current_version):
+            if nightly and fetch is not _from_nightly:
+                newest_seen = ver            # stable is not newer: the nightly channel is the next thing to try
+                continue
             return {"ok": True, "installed": False, "from": current_version, "to": ver, "source": got["source"],
                     "message": "already newest"}
         if ver in (bad or []):
@@ -232,5 +246,8 @@ def refresh(current_version: str, proxy: str = "", bad: list[str] | None = None)
         log.get().info("yt-dlp refreshed %s -> %s (%s)", current_version, ver, got["source"])
         return {"ok": True, "installed": True, "from": current_version, "to": ver, "source": got["source"],
                 "message": "installed"}
+    if newest_seen and len(errors) < len(sources):
+        return {"ok": True, "installed": False, "from": current_version, "to": newest_seen, "source": "",
+                "message": "already newest"}
     return {"ok": False, "installed": False, "from": current_version, "to": "", "source": "",
             "message": " | ".join(errors)[:300] or "no source answered"}

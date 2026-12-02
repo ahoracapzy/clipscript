@@ -180,7 +180,7 @@ def _ordered(first_name: str | None) -> list[dict]:
 REFRESH_CODES = {"yt_bot", "unknown", "forbidden", "engines_failed", "unsupported_url"}
 
 
-def refresh_downloader(settings, force: bool = False) -> dict:
+def refresh_downloader(settings, force: bool = False, nightly: bool = False) -> dict:
     """Fetch the newest official yt-dlp (see enginefetch.py) and load it. Never raises."""
     from . import enginefetch
     try:
@@ -191,7 +191,7 @@ def refresh_downloader(settings, force: bool = False) -> dict:
             bad = clipscript_boot.bad_versions("yt-dlp")
         except Exception:  # noqa: BLE001
             bad = []
-        res = enginefetch.refresh(version(), settings.get("proxy") or "", bad)
+        res = enginefetch.refresh(version(), settings.get("proxy") or "", bad, nightly=nightly)
         if res.get("installed"):
             yt()                                   # load the new copy now
             res["to"] = version()
@@ -229,7 +229,7 @@ def _run_engines(settings, first_name, say, cancel, fn, _healed=False):
             and not all(classify_code(e) == "network" for _, e in errs):
         if say:
             say("the newest official downloader", 0, 0)
-        res = refresh_downloader(settings)
+        res = refresh_downloader(settings, nightly=True)   # stable first; the nightly channel only if stable is not newer
         if res.get("installed"):
             _check(cancel)
             return _run_engines(settings, first_name, say, cancel, fn, _healed=True)
@@ -352,7 +352,7 @@ def download_audio(url: str, folder: Path, settings, first_engine: str | None, p
     except Exception as first:  # noqa: BLE001
         if isinstance(first, FriendlyError) and CATALOG.get(first.code, {}).get("permanent"):
             raise                       # private / removed / no disk space: no other tool can fix that
-        # yt-dlp engines are exhausted: a direct media link, then any registered extra tools
+        # yt-dlp engines are exhausted: a direct media link, then a page scan, then any registered extra tools
         try:
             if say:
                 say("direct file download", 0, 0)
@@ -361,6 +361,16 @@ def download_audio(url: str, folder: Path, settings, first_engine: str | None, p
             raise
         except Exception as e:  # noqa: BLE001
             log.get().info("direct download not applicable: %s", e)
+        if settings.get("page_sniffer", True):
+            try:
+                if say:
+                    say("page scan", 0, 0)
+                from . import sniffer
+                return sniffer.fetch(url, folder, settings, progress, ffmpeg_path(), cancel)
+            except Cancelled:
+                raise
+            except Exception as e:  # noqa: BLE001
+                log.get().info("page scan found nothing: %s", e)
         for name, fetch in EXTRA_FETCHERS:
             try:
                 if say:

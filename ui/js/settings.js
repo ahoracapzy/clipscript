@@ -1,7 +1,7 @@
 'use strict';
 /* Settings: General, Transcription, AI, Network, Updates, About. */
 
-const SECTIONS = [['general', 'sliders'], ['transcription', 'mic'], ['ai', 'sparkles'], ['network', 'wifi'], ['updates', 'upcircle'], ['about', 'info']];
+const SECTIONS = [['general', 'sliders'], ['transcription', 'mic'], ['ai', 'sparkles'], ['network', 'wifi'], ['pro', 'star'], ['updates', 'upcircle'], ['about', 'info']];
 const ST = { sec: 'general', aiModels: {} };
 
 Views.settings = {
@@ -18,7 +18,7 @@ Views.settings = {
 };
 function drawSection() {
   const b = $('#setBody'); if (!b) return;
-  const fn = { general: secGeneral, transcription: secTranscription, ai: secAI, network: secNetwork, updates: secUpdates, about: secAbout }[ST.sec];
+  const fn = { general: secGeneral, transcription: secTranscription, ai: secAI, network: secNetwork, pro: secPro, updates: secUpdates, about: secAbout }[ST.sec];
   b.innerHTML = ''; fn(b);
 }
 const row = (label, desc, ctl, full) => `<div class="srow2"><div class="lbl"><b>${esc(label)}</b>${desc ? `<span>${esc(desc)}</span>` : ''}</div><div class="ctl ${full ? 'full' : ''}">${ctl}</div></div>`;
@@ -43,7 +43,7 @@ function secGeneral(b) {
     row(t('set.exportask'), t('set.exportask.d'), sw('swExportAsk', s.export_ask_where !== false)),
     row(t('set.watch'), s.watch_folder ? s.watch_folder : t('set.watch.d'), `<button class="btn" id="watchPick">${ic('folder')}${esc(t('set.watch.pick'))}</button>`),
     row(t('set.watch.on'), t('set.watch.on.d'), sw('swWatch', !!s.watch_on)),
-  ].join('')) + card(t('set.behave'), '', [
+  ].join('')) + textCards() + card(t('set.behave'), '', [
     row(t('set.clip'), t('set.clip.d'), sw('swClip', s.clipboard_watch !== false)),
     row(t('set.alert'), t('set.alert.d'), sw('swAlert', s.alert_done !== false)),
   ].join(''));
@@ -55,6 +55,7 @@ function secGeneral(b) {
   $('#swWatch').onchange = async (e) => { const r = await saveSettings({ watch_on: e.target.checked }); if (!r.ok) { e.target.checked = false; } else toast(t(e.target.checked ? 'set.watch.started' : 'set.watch.stopped'), { kind: 'ok' }); };
   $('#outPick').onclick = async () => { const f = await api.pick_folder(); if (f) { const r = await saveSettings({ output_dir: f }); if (r.ok) { toast(t('set.out.done'), { kind: 'ok' }); drawSection(); } } };
   $('#outOpen').onclick = () => api.open_output_folder();
+  bindTextCards();
 }
 
 /* ---------- Transcription ---------- */
@@ -108,7 +109,16 @@ function secAI(b) {
   $('#rLang').onclick = (e) => pickLanguage(e.currentTarget, { value: s.reply_language, allowAuto: true, autoValue: '', autoLabel: t('lang.same'), onPick: async (c) => { await saveSettings({ reply_language: c }); resetHomeOpts(); drawSection(); } });
   list.forEach((p, i) => bindProv(p, i, list));
 }
+function localHtml(p, i, n) {
+  return `<div class="prov ${p.enabled ? '' : 'dis'}" data-pid="${p.id}"><div class="prov-head"><b>${esc(p.name)}</b><span class="badge ok">${esc(t('ai.free'))}</span>${p.has_key ? `<span class="badge ok">${ic('check')}${esc(t('ai.local.on'))}</span>` : ''}<span class="grow"></span>
+      <button class="btn sm icon ghost" data-mv="-1" ${i === 0 ? 'disabled' : ''} aria-label="${esc(t('ai.up'))}">${ic('up')}</button><button class="btn sm icon ghost" data-mv="1" ${i === n - 1 ? 'disabled' : ''} aria-label="${esc(t('ai.down'))}">${ic('down')}</button>
+      <label class="switch" title="${esc(t('ai.enabled'))}"><input type="checkbox" data-en ${p.enabled ? 'checked' : ''}><i></i></label></div>
+    <p class="muted" style="margin:6px 0 10px">${esc(t('ai.local.d'))}</p>
+    <div class="prov-grid"><label class="fld full" style="display:grid;gap:5px"><span class="faint">${esc(t('ai.model'))}</span><div style="display:flex;gap:8px"><input class="input grow" data-model value="${esc(p.model || '')}" list="dl_${p.id}" spellcheck="false" dir="ltr"><datalist id="dl_${p.id}">${(ST.aiModels[p.id] || []).map((m) => `<option value="${esc(m)}">`).join('')}</datalist></div></label></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn primary sm" data-find>${ic('search')}${esc(t('ai.local.find'))}</button><button class="btn sm" data-save>${esc(t('common.save'))}</button><button class="btn sm" data-test ${p.has_key ? '' : 'disabled'}>${ic('bolt')}${esc(t('ai.test'))}</button>${p.key_url ? `<button class="btn ghost sm" data-getkey>${ic('external')}${esc(t('ai.local.get'))}</button>` : ''}<span class="res" data-res></span></div></div>`;
+}
 function provHtml(p, i, n) {
+  if (p.local) return localHtml(p, i, n);
   const free = p.free ? `<span class="badge ok">${esc(t('ai.free'))}</span>` : '';
   return `<div class="prov ${p.enabled ? '' : 'dis'}" data-pid="${p.id}"><div class="prov-head"><b>${esc(p.name)}</b>${free}${p.has_key ? `<span class="badge ok">${ic('check')}${esc(t('ai.keyset'))}</span>` : ''}<span class="grow"></span>
       <button class="btn sm icon ghost" data-mv="-1" ${i === 0 ? 'disabled' : ''} aria-label="${esc(t('ai.up'))}">${ic('up')}</button><button class="btn sm icon ghost" data-mv="1" ${i === n - 1 ? 'disabled' : ''} aria-label="${esc(t('ai.down'))}">${ic('down')}</button>
@@ -121,6 +131,22 @@ function provHtml(p, i, n) {
 function bindProv(p, i, list) {
   const el = $(`.prov[data-pid="${p.id}"]`); if (!el) return;
   const res = $('[data-res]', el);
+  if (p.local) {
+    $$('[data-mv]', el).forEach((b) => { b.onclick = async () => { const ids = list.map((x) => x.id), d = +b.dataset.mv, j = i + d; [ids[i], ids[j]] = [ids[j], ids[i]]; S.ai = await api.ai_set_order(ids); drawSection(); }; });
+    $('[data-en]', el).onchange = async (e) => { S.ai = await api.ai_save(p.id, { enabled: e.target.checked }); drawSection(); };
+    const gk0 = $('[data-getkey]', el); if (gk0) gk0.onclick = () => api.open_url(p.key_url);
+    $('[data-save]', el).onclick = async () => { S.ai = await api.ai_save(p.id, { model: $('[data-model]', el).value }); S.boot.ai = S.ai; toast(t('toast.saved'), { kind: 'ok' }); drawSection(); };
+    $('[data-find]', el).onclick = async () => {
+      res.innerHTML = ic('refresh', 'spin');
+      const r = await api.ai_detect_local(); S.ai = r.ai; S.boot.ai = r.ai;
+      const me = (r.found || []).find((x) => x.id === p.id) || {};
+      ST.aiModels[p.id] = me.models || [];
+      toast(me.found ? t('ai.local.found', { name: p.name, n: (me.models || []).length }) : t('ai.local.none'), { kind: me.found ? 'ok' : 'info' });
+      drawSection();
+    };
+    $('[data-test]', el).onclick = async () => { res.innerHTML = `${ic('refresh', 'spin')} ${esc(t('ai.testing'))}`; const r = await api.ai_test(p.id); res.style.color = r.ok ? 'var(--ok)' : 'var(--bad)'; res.textContent = r.ok ? t('ai.test.ok') : tOr('err.' + r.code + '.title', r.message); };
+    return;
+  }
   $$('[data-mv]', el).forEach((b) => { b.onclick = async () => { const ids = list.map((x) => x.id), d = +b.dataset.mv, j = i + d; [ids[i], ids[j]] = [ids[j], ids[i]]; S.ai = await api.ai_set_order(ids); drawSection(); }; });
   $('[data-en]', el).onchange = async (e) => { S.ai = await api.ai_save(p.id, { enabled: e.target.checked }); drawSection(); };
   const gk = $('[data-getkey]', el); if (gk) gk.onclick = () => api.open_url(p.key_url);

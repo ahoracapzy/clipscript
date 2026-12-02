@@ -15,3 +15,14 @@ Ideas that are deliberately **not** in 1.0 so the first version can be tested an
 10. **Burn subtitles into a video** (a ready-to-post MP4) with proper Persian/Arabic shaping; needs a bundled font and a test on real Windows.
 11. **Command line** (`Clipscript.exe transcribe file.mp3 --srt`) for scripts and batch jobs.
 12. **Live captions of the microphone** while recording, using the same speech model in short chunks.
+
+## Done in 1.1
+
+* Local AI (Ollama, LM Studio), Persian/Arabic text tidy-up, subtitle shapes, subtitle import.
+* Downloader: nightly yt-dlp as a last source, and a page scan that finds the media address a page plays from (static scan, then a hidden browser window).
+* Pro (optional, one payment in crypto): two-language subtitles, hide private details, audio clips, meeting minutes. Offline signed license keys; the price and wallet addresses are a signed file on the update server (`tools/pay.py`), so changing an address needs no new app version.
+
+## Next ideas
+
+* Move Pro code out of the public repository into a signed pack that only licensed users download (stops simple bypass).
+* Channel / playlist monitor, burn-in subtitles for local videos, dictation with a hotkey, a macOS and Linux build (the Python code is portable; WebView2, the installer and the Windows-only helpers are not).

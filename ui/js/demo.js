@@ -80,17 +80,18 @@ All of this can happen on your own computer, with no internet, so your recording
   const LOAF = '<ellipse cx="160" cy="98" rx="62" ry="36"/><path d="M122 86q14-12 28 0M150 80q14-12 28 0M178 86q14-12 28 0" stroke="#b45309" stroke-width="5" fill="none" stroke-linecap="round"/>';
 
   const D = {
-    settings: null, jobs: [], seq: 0, items: [], dl: { state: 'idle', quality: '', pct: 0, message: '' }, upd: null, task: { state: 'idle', done: 0, total: 0 },
+    lic: { pro: false }, settings: null, jobs: [], seq: 0, items: [], dl: { state: 'idle', quality: '', pct: 0, message: '' }, upd: null, task: { state: 'idle', done: 0, total: 0 },
     models: [{ key: 'fast', name: 'Fast', mb: 145, ready: false, path: '' }, { key: 'balanced', name: 'Balanced', mb: 484, ready: true, path: '' }, { key: 'best', name: 'Best', mb: 1620, ready: false, path: '' }],
     ai: [{ id: 'gemini', name: 'Google Gemini', model: 'gemini-flash-latest', base: 'https://generativelanguage.googleapis.com/v1beta/openai', has_key: true, enabled: true, key_url: 'https://aistudio.google.com/apikey', free: true, custom: false },
       { id: 'openrouter', name: 'OpenRouter', model: 'meta-llama/llama-3.3-70b-instruct:free', base: '', has_key: false, enabled: true, key_url: 'https://openrouter.ai/keys', free: true, custom: false },
       { id: 'mistral', name: 'Mistral', model: 'mistral-small-latest', base: '', has_key: false, enabled: true, key_url: 'https://console.mistral.ai/api-keys', free: true, custom: false },
       { id: 'github', name: 'GitHub Models', model: 'gpt-4o-mini', base: '', has_key: false, enabled: true, key_url: 'https://github.com/settings/tokens', free: true, custom: false },
       { id: 'openai', name: 'OpenAI', model: 'gpt-4o-mini', base: '', has_key: false, enabled: true, key_url: 'https://platform.openai.com/api-keys', free: false, custom: false },
-      { id: 'custom', name: 'Custom (OpenAI-compatible)', model: '', base: '', has_key: false, enabled: true, key_url: '', free: false, custom: true }],
+      { id: 'custom', name: 'Custom (OpenAI-compatible)', model: '', base: '', has_key: false, enabled: true, key_url: '', free: false, custom: true },
+      { id: 'ollama', name: 'Ollama (on this PC)', model: '', base: 'http://localhost:11434/v1', has_key: false, enabled: true, key_url: 'https://ollama.com/download', free: true, custom: false, local: true }],
     clip: '', audioUrl: null,
   };
-  const SET = { ui_language: 'en', theme: 'dark', output_dir: '', default_language: 'auto', quality: 'balanced', source: 'smart', keep_audio: true, audio_kbps: 96,
+  const SET = { fa_polish: true, fa_digits: 'keep', sub_layout: 'standard', redact_kinds: ['email', 'phone', 'card'], redact_words: '', ui_language: 'en', theme: 'dark', output_dir: '', default_language: 'auto', quality: 'balanced', source: 'smart', keep_audio: true, audio_kbps: 96,
     extras: { summary: true, simple: false, points: false, chapters: true }, translate_to: '', reply_language: '', ai_order: [], ai_models: {}, ai_bases: {}, ai_disabled: [],
     proxy: '', cookies_browser: '', cookies_file: '', hf_endpoint: '', vocab: '', watch_on: false, watch_folder: '', alert_done: true, auto_update_engines: true, extra_update_urls: [], clipboard_watch: true, recent_languages: ['en', 'es'],
     welcome_done: !Q.has('first'), window: {}, font_size: 15, show_timestamps: true, intro_anim: true,
@@ -178,11 +179,13 @@ All of this can happen on your own computer, with no internet, so your recording
   }
   const viewItem = (it) => { const o = JSON.parse(JSON.stringify(it)); if (it.has_audio) o.audio_url = audioUrl(); o.voices = {}; Object.keys(it.voices || {}).forEach((k) => { o.voices[k] = audioUrl(); }); return o; };
   const lightItem = (it) => { const { segments, ai, speakers, ...r } = it; return { ...JSON.parse(JSON.stringify(r)), created: it.created, thumb: it.thumb_url ? 'x' : '' }; };
+  const PRO_ERR = { ok: false, error: { code: 'pro_required', title: 'This is a Pro feature', why: '', fix: '', actions: ['settings:pro'], details: 'bilingual' } };
+  const PAY = { title: 'Clipscript Pro', price_usd: 24, pay_note: 'Lifetime, 1 PC.', contact: 'Telegram @example', coins: [{ coin: 'USDT', network: 'TRC20 (Tron)', address: 'TXYZ1234567890abcdefghijklmnopqrstu' }, { coin: 'USDT', network: 'BEP20', address: '0x1234567890abcdef1234567890abcdef12345678' }] };
   const ERR = (code, title) => ({ ok: false, error: { code, title, why: '', fix: '', actions: [], details: '' } });
 
   window.DemoBackend = {
     _D: D, _setUpd: setUpd,
-    async bootstrap() { return { version: '1.0.0', api_version: 1, shell: '1.0.0', platform: 'win32', frozen: false, settings: D.settings, out_dir: 'C:\\Users\\You\\Documents\\Clipscript', models: D.models, ai: D.ai, ai_kinds: ['caption', 'thread', 'blog', 'notes', 'quiz', 'script'], update: D.upd, first_run: !D.settings.welcome_done }; },
+    async bootstrap() { return { version: '1.0.0', api_version: 1, shell: '1.0.0', platform: 'win32', frozen: false, settings: D.settings, out_dir: 'C:\\Users\\You\\Documents\\Clipscript', models: D.models, ai: D.ai, ai_kinds: ['caption', 'thread', 'blog', 'notes', 'quiz', 'script', 'minutes'], update: D.upd, first_run: !D.settings.welcome_done }; },
     async poll() {
       simulate();
       if (D.dl.state === 'running') { D.dl.pct = Math.min(100, D.dl.pct + 7); D.dl.message = Math.round(D.dl.pct * 4.84) + ' / 484 MB'; if (D.dl.pct >= 100) { D.dl.state = 'done'; D.models.forEach((m) => { if (m.key === D.dl.quality) m.ready = true; }); } }
@@ -228,7 +231,20 @@ All of this can happen on your own computer, with no internet, so your recording
     async library_rename(id, title) { const it = D.items.find((x) => x.id === id); if (it) it.title = title; return !!it; },
     async library_delete(id) { D.items = D.items.filter((x) => x.id !== id); return true; },
     async save_segments(id, segs, spk) { const it = D.items.find((x) => x.id === id); if (it) { it.segments = segs; it.speakers = spk; } return { ok: true, saved_at: now() }; },
-    async export_file(id, fmt) { return { ok: true, path: 'C:\\Users\\You\\Documents\\Clipscript\\transcript.' + fmt }; }, async reveal_path() { return true; },
+    async export_file(id, fmt, o) {
+      o = o || {}; D.lastExport = { fmt, o };
+      if ((o.bilingual || o.hide) && !(D.lic && D.lic.pro)) return PRO_ERR;
+      return { ok: true, path: 'C:\\Users\\You\\Documents\\Clipscript\\transcript.' + fmt };
+    }, async reveal_path() { return true; },
+    async license_state() { return { status: D.lic.pro ? { pro: true, holder: D.lic.holder, expires: '', plan: 'pro' } : { pro: false, reason: 'none' }, pay: Q.has('nopay') ? {} : PAY, features: ['bilingual', 'redact', 'clip', 'minutes'] }; },
+    async license_activate(key) { key = (key || '').replace(/\s+/g, ''); if (/^CS1\.[\w-]+\.[\w-]+$/.test(key) && !/bad/.test(key)) { D.lic = { pro: true, holder: 'buyer@example.com' }; return { ok: true, state: await this.license_state() }; } return { ok: false, reason: /expired/.test(key) ? 'expired' : 'signature', state: await this.license_state() }; },
+    async license_remove() { D.lic = { pro: false }; return { ok: true, state: await this.license_state() }; },
+    async pay_refresh() { return { ok: !Q.has('nopay'), state: await this.license_state() }; },
+    async qr_svg(text) { const side = 25; let d = ''; for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) if (((x * 7 + y * 13 + text.length) % 3 === 0) || (x < 7 && y < 7)) d += `M${x} ${y}h1v1h-1z`; return { d, side }; },
+    async clip_export(id, a, b) { if (!(D.lic && D.lic.pro)) return PRO_ERR; D.lastClip = [a, b]; return { ok: true, path: 'C:\\Users\\You\\Documents\\Clipscript\\clips\\clip.mp3' }; },
+    async pick_subtitle_file() { return 'C:\\Users\\You\\Downloads\\talk.srt'; },
+    async import_subtitles(path) { const id = 'imp-' + (++D.seq); const segs = [mk(0, 3, 'Imported line one.'), mk(3, 6, 'Imported line two.')]; D.items.unshift({ id, title: 'talk', created: new Date().toISOString(), duration: 6, words: 6, language: 'en', platform: 'file', method: 'imported subtitles', starred: false, has_audio: false, segments: segs, speakers: {}, ai: { summary: '', simple: '', points: '', chapters: [], posts: {}, translations: {}, chat: [] }, url: '', thumb_url: '', voices: {} }); return { ok: true, id, title: 'talk', words: 6 }; },
+    async ai_detect_local() { const p = D.ai.find((x) => x.id === 'ollama'); const found = Q.has('ollama'); if (found) { p.has_key = true; p.model = 'qwen3:8b'; } return { ok: true, found: [{ id: 'ollama', name: p.name, found, models: found ? ['qwen3:8b', 'llama3.2:3b'] : [], model: found ? 'qwen3:8b' : '' }], ai: D.ai }; },
     async text_for_copy(id) { const it = D.items.find((x) => x.id === id); return it ? it.segments.map((s) => s.text).join('\n') : ''; },
     async reveal() { return true; }, async open_output_folder() { return true; },
     async ai_state() { return D.ai; },
@@ -241,6 +257,7 @@ All of this can happen on your own computer, with no internet, so your recording
       if (!D.ai.some((p) => p.has_key && p.enabled)) return { ok: false, error: { code: 'ai_no_key', title: 'AI needs a free key', why: '', fix: '', actions: ['settings:ai'], details: '' } };
       if (task === 'summary' || task === 'simple' || task === 'points') { const text = { summary: SUMMARY, simple: SIMPLE, points: POINTS }[task]; it.ai[task] = text; return { ok: true, text }; }
       if (task === 'chapters') { it.ai.chapters = CHAPTERS; return { ok: true, chapters: CHAPTERS }; }
+      if (task === 'post' && o.kind === 'minutes' && !(D.lic && D.lic.pro)) return PRO_ERR;
       if (task === 'post') { const text = o.kind === 'caption' ? POSTS.caption : `**${o.kind[0].toUpperCase() + o.kind.slice(1)} draft**\n\nSpeech recognition turns sound into numbers and then into words. It can run entirely on your PC.\n\n- Keep it private\n- Proofread names\n- Reuse the text`; it.ai.posts[o.kind] = text; return { ok: true, text, kind: o.kind }; }
       if (task === 'translate') { const out = it.segments.map((s, i) => mk(s.start, s.end, o.lang === 'es' && ES[i] ? ES[i] : `(${o.lang}) ${s.text}`)); it.ai.translations[o.lang] = out; return { ok: true, segments: out, lang: o.lang }; }
       if (task === 'cleanup') return { ok: true, segments: it.segments.map((s) => ({ ...s, text: s.text.replace(/\bi\b/g, 'I').replace(/\s+/g, ' ').trim() })) };

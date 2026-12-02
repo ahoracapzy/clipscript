@@ -109,19 +109,34 @@ class PhoneServer:
                 outer._last = time.time()
                 self._send(200, outer._page().encode("utf-8"), "text/html; charset=utf-8")
 
+            def _refuse(self, code: int, body: bytes) -> None:
+                # Read (and throw away) a small request body first. Replying while the client is still sending makes Windows
+                # reset the connection, so the phone would see a broken connection instead of a clear "not allowed".
+                try:
+                    left = min(int(self.headers.get("Content-Length", "0") or 0), 1 << 20)
+                    while left > 0:
+                        chunk = self.rfile.read(min(65536, left))
+                        if not chunk:
+                            break
+                        left -= len(chunk)
+                except (ValueError, OSError):
+                    pass
+                self.close_connection = True
+                self._send(code, body)
+
             def do_POST(self):  # noqa: N802
                 u = urlparse(self.path)
                 if not self._ok_client() or not hmac.compare_digest(u.path.encode("utf-8", "replace"), f"/{outer.token}/up".encode()):
-                    return self._send(404, b"not found")
+                    return self._refuse(404, b"not found")
                 try:
                     n = int(self.headers.get("Content-Length", "-1"))
                 except ValueError:
                     n = -1
                 name = safe_name((parse_qs(u.query).get("name") or [""])[0])
                 if n <= 0 or n > outer.max_bytes:
-                    return self._send(413, b"size")
+                    return self._refuse(413, b"size")
                 if Path(name).suffix.lower() not in MEDIA_EXTS:
-                    return self._send(415, b"type")
+                    return self._refuse(415, b"type")
                 outer._last = time.time()
                 dest = outer.folder / f"{time.strftime('%H%M%S')}-{secrets.token_hex(2)}-{name}"
                 tmp = dest.with_suffix(dest.suffix + ".part")

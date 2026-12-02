@@ -194,27 +194,92 @@ def tidy_short(segs, min_dur: float = 1.4, min_chars: int = 30, max_chars: int =
     return out
 
 
-def to_srt(segs, speakers: dict | None = None) -> str:
-    segs = tidy_short(segs)
-    segs = [dict(s, text=(f"{(speakers or {}).get(s['speaker'], s['speaker'])}: " if s.get("speaker") else "") + s["text"])
+# Subtitle shapes: (characters per line, lines per subtitle, longest time on screen)
+LAYOUTS = {"standard": (42, 2, 7.0), "social": (24, 1, 3.5), "wide": (60, 2, 8.0)}
+
+
+def _label_speakers(segs, speakers):
+    return [dict(s, text=(f"{(speakers or {}).get(s['speaker'], s['speaker'])}: " if s.get("speaker") else "") + s["text"])
             for s in segs]
+
+
+def _shaped(segs, speakers, layout: str):
+    width, lines, max_dur = LAYOUTS.get(layout, LAYOUTS["standard"])
+    mx = width * lines
+    segs = tidy_short(segs, max_chars=mx, max_dur=max_dur)
+    segs = _label_speakers(segs, speakers)
+    return [(a, b, wrap2(t, width) if lines > 1 else t) for a, b, t in cues(segs, max_chars=mx, max_dur=max_dur)]
+
+
+def to_srt(segs, speakers: dict | None = None, layout: str = "standard") -> str:
     out = []
-    for i, (a, b, t) in enumerate(cues(segs), 1):
-        out.append(f"{i}\n{fmt_stamp(a)} --> {fmt_stamp(b)}\n{wrap2(t)}\n")
+    for i, (a, b, t) in enumerate(_shaped(segs, speakers, layout), 1):
+        out.append(f"{i}\n{fmt_stamp(a)} --> {fmt_stamp(b)}\n{t}\n")
     return "\n".join(out)
 
 
-def to_vtt(segs, speakers: dict | None = None) -> str:
-    segs = tidy_short(segs)
-    segs = [dict(s, text=(f"{(speakers or {}).get(s['speaker'], s['speaker'])}: " if s.get("speaker") else "") + s["text"])
-            for s in segs]
+def to_vtt(segs, speakers: dict | None = None, layout: str = "standard") -> str:
     out = ["WEBVTT\n"]
-    for a, b, t in cues(segs):
-        out.append(f"{fmt_stamp(a, False)} --> {fmt_stamp(b, False)}\n{wrap2(t)}\n")
+    for a, b, t in _shaped(segs, speakers, layout):
+        out.append(f"{fmt_stamp(a, False)} --> {fmt_stamp(b, False)}\n{t}\n")
     return "\n".join(out)
 
 
-# ---------- parsers ----------
+def _pair_translation(segs, trans) -> list[str]:
+    """The translated text that belongs to each original line (same count: one to one; otherwise by time)."""
+    if len(trans) == len(segs):
+        return [t.get("text", "") for t in trans]
+    out = []
+    for s in segs:
+        parts = [t["text"] for t in trans if s["start"] <= (t["start"] + t["end"]) / 2 < s["end"] and t.get("text")]
+        out.append(" ".join(parts))
+    return out
+
+
+def _split_like(text: str, weights: list[int]) -> list[str]:
+    """Cut text into len(weights) pieces whose word counts follow the weights."""
+    words = text.split()
+    if len(weights) <= 1 or len(words) < len(weights):
+        return [text] + [""] * (len(weights) - 1)
+    total, parts, k, acc = sum(weights) or 1, [], 0, 0
+    for i, w in enumerate(weights):
+        acc += w
+        end = len(words) if i == len(weights) - 1 else max(k + 1, round(len(words) * acc / total))
+        parts.append(" ".join(words[k:end]))
+        k = end
+    return parts
+
+
+def bilingual_cues(segs, trans, speakers: dict | None = None, layout: str = "standard"):
+    """(start, end, original-lines + translated-lines) for every subtitle: two languages on screen at once."""
+    width, lines, max_dur = LAYOUTS.get(layout, LAYOUTS["standard"])
+    mx = width * lines
+    segs = _label_speakers(segs, speakers)
+    tr = _pair_translation(segs, trans)
+    out = []
+    for s, t in zip(segs, tr):
+        pieces = cues([s], max_chars=mx, max_dur=max_dur)
+        if not pieces:
+            continue
+        tparts = _split_like(t, [len(p[2]) for p in pieces])
+        for (a, b, text), tp in zip(pieces, tparts):
+            body = wrap2(text, width) if lines > 1 else text
+            if tp.strip():
+                body += "\n" + (wrap2(tp.strip(), width) if lines > 1 else tp.strip())
+            out.append((a, b, body))
+    return out
+
+
+def to_srt_bilingual(segs, trans, speakers: dict | None = None, layout: str = "standard") -> str:
+    return "\n".join(f"{i}\n{fmt_stamp(a)} --> {fmt_stamp(b)}\n{t}\n"
+                     for i, (a, b, t) in enumerate(bilingual_cues(segs, trans, speakers, layout), 1))
+
+
+def to_vtt_bilingual(segs, trans, speakers: dict | None = None, layout: str = "standard") -> str:
+    return "\n".join(["WEBVTT\n"] + [f"{fmt_stamp(a, False)} --> {fmt_stamp(b, False)}\n{t}\n"
+                                     for a, b, t in bilingual_cues(segs, trans, speakers, layout)])
+
+
 def _ts(s: str) -> float:
     s = s.strip().replace(",", ".")
     parts = s.split(":")
