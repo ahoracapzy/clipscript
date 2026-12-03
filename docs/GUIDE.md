@@ -30,7 +30,7 @@ The first time Clipscript opens, a four-step tour asks only what it must. You ca
 
 ![Step 2: language and theme](screens/welcome-2.png)
 
-1. **Interface language.** Buttons and menus switch instantly. English is the default; Persian is listed last. The app can still transcribe and translate about 100 languages whichever you pick.
+1. **Interface language.** Buttons and menus switch instantly. The app can still transcribe and translate about 100 languages whichever you pick.
 2. **Theme.** "Match my PC" follows Windows. Or force Light or Dark.
 3. **Back.** Returns to the previous step.
 
@@ -134,7 +134,7 @@ Everything you do starts here. There is one big box and a few choices underneath
 ![Choosing a language](screens/home-lang.png)
 
 1. **Search.** Type part of the name in English or in the language itself.
-2. **Recent and all languages.** Languages you used lately come first, then everything alphabetically. Persian is last in the list.
+2. **Recent and all languages.** Languages you used lately come first, then everything alphabetically.
 
 ### Figure 14. Several links at once
 
@@ -426,7 +426,7 @@ Six sections. Changes are saved the moment you make them.
 ![General](screens/set-general.png)
 
 1. **Sections.** General, Speech, AI, Network, Updates, About. A dot shows when an update is waiting.
-2. **Language.** English or Persian (last in the list).
+2. **Language.** Interface language.
 3. **Theme.** Match my PC / Light / Dark.
 4. **Text size.** For the transcript editor.
 5. **Timestamps.** Show them by default.
@@ -550,7 +550,7 @@ Clipscript can be updated **after install, from the owner's own server**, whiche
 2. **Files still work.** Everything that does not need a video site keeps working.
 3. **Side-bar pill.** Red while paused.
 
-## 9. Light theme, Persian, small windows
+## 9. Light theme and small windows
 
 The interface adapts to every window size and every language; nothing overlaps or gets cut off.
 
@@ -566,35 +566,28 @@ The interface adapts to every window size and every language; nothing overlaps o
 
 1. **Comfortable reading.** High contrast text; timestamps and badges keep their meaning in both themes.
 
-### Figure 62. Right-to-left interface (Persian)
+### Figure 62. A transcript in another language
 
-![Right-to-left interface (Persian)](screens/look-fa.png)
+![A transcript in another language](screens/look-other-lang.png)
 
-1. **Side bar moves to the right.** Right-to-left languages mirror the whole layout, including icons and arrows.
-2. **Same features.** Everything is translated, including messages and errors.
-
-### Figure 63. A transcript in another language
-
-![A transcript in another language](screens/look-fa-ws.png)
-
-1. **Text direction is automatic.** Each line follows its own language. A Spanish transcript reads left-to-right and an Arabic, Hebrew or Persian one reads right-to-left, even inside an English interface.
+1. **Text direction is automatic.** Each line follows its own language. A Spanish transcript reads left-to-right and an Arabic or Hebrew one reads right-to-left, even inside an English interface.
 2. **Detected language.** The language badge shows what was spoken, so you always know what you are reading.
 
-### Figure 64. A small window
+### Figure 63. A small window
 
 ![A small window](screens/look-small.png)
 
 1. **Compact side bar.** Below about 1060 px the side bar shrinks to icons.
 2. **Everything reflows.** Text wraps instead of being cut off.
 
-### Figure 65. A very narrow window
+### Figure 64. A very narrow window
 
 ![A very narrow window](screens/look-phone.png)
 
 1. **Transcript / Assistant.** In a narrow window the two sides become two pages you flip between.
 2. **Navigation at the bottom.** The side bar moves to the bottom edge.
 
-### Figure 66. Keyboard shortcuts (F1)
+### Figure 65. Keyboard shortcuts (F1)
 
 ![Keyboard shortcuts (F1)](screens/look-shortcuts.png)
 
@@ -685,7 +678,7 @@ When it finishes, open the repository's main **Code** page and click **Releases*
 * `reports/window-app.log`, `reports/installed-selftest.txt`, `selftest-report.txt`
 
 **Optional but recommended: a real test of translation and the natural voice.** Add your Gemini key as a private GitHub secret (never paste it in a chat or a file):
-repository **Settings → Secrets and variables → Actions → New repository secret**, name `GEMINI_API_KEY`, value = your key. The run then also translates the test speech into Spanish, German, Persian, Arabic and French and makes a real Spanish voice, and saves `reports/translation-samples.txt` and `reports/voice-sample-spanish.mp3`. Read the translations and listen to the MP3: that is the honest check of "does it sound human, not robotic". Without the secret that line says SKIP.
+repository **Settings → Secrets and variables → Actions → New repository secret**, name `GEMINI_API_KEY`, value = your key. The run then also translates the test speech into Spanish, German, Arabic and French and makes a real Spanish voice, and saves `reports/translation-samples.txt` and `reports/voice-sample-spanish.mp3`. Read the translations and listen to the MP3: that is the honest check of "does it sound human, not robotic". Without the secret that line says SKIP.
 
 Even if a check fails, the files and reports are still saved. The run turns red only to tell you something needs a look.
 Video sites often block cloud computers ("confirm you are not a bot"); those site lines say INFO and never fail the build.
@@ -706,10 +699,10 @@ Install it and go through this list. Tick each line:
 | 6 | Open a **local video/audio file**, and drag one onto the window | Transcript made |
 | 7 | Open a transcript | Click timestamps: audio jumps. Edit a word, wait: "Saved" |
 | 8 | Find/replace, undo, split/join a line, speakers | As in section 4 |
-| 9 | Export Word, SRT, VTT, Markdown | Files open correctly (also try Persian text in Word) |
+| 9 | Export Word, SRT, VTT, Markdown | Files open correctly (also try right-to-left text in Word) |
 | 10 | Settings → AI: paste a free Gemini key → Test | "Works". Then Summary, Chapters, Translate, Create, Ask |
 | 11 | Drag the window to very small and very large | No cut-off text |
-| 12 | Settings → General → Language → Persian | Layout mirrors; everything translated |
+| 12 | Settings → General → Language → the other interface language | Everything is translated |
 | 13 | Close and reopen | Library and settings are still there |
 | 14 | Uninstall and install the **next** setup over it | Upgrades in place, keeps your data |
 
@@ -762,6 +755,6 @@ python tools/release.py publish --min-version 1.0.1 --grace-days 10 \
 * **Speaker labels are manual.** Automatic "who said what" needs heavy extra models, so this version gives you fast manual labels instead.
 * **Video sites change often.** Downloads depend on yt-dlp. That is why updates from your own server exist.
 * **AI features depend on the free tiers** of the providers (Gemini by default). They can run out; the fallback chain helps.
-* **Interface languages:** English and Persian. Adding another is one file (see README → *Adding a language*). Transcription and translation support ~100 languages.
+* **Interface language:** English. Adding another is one file (see README → *Adding a language*). Transcription and translation support ~100 languages.
 * **Not yet tried on a real Windows machine when this guide was written.** The first GitHub build and the checklist in B2 are the real test; expect a round of small fixes.
 * Use it for content you have the right to process; each site's terms and your local law apply.

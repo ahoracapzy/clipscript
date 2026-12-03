@@ -4,7 +4,7 @@
 
 Turn it on once: repository Settings > Pages > Deploy from a branch > main > /docs.
 The page carries the same keywords as the README, structured data (SoftwareApplication + FAQPage) for Google and AI
-assistants, and the short descriptions in 20 languages with proper lang attributes (English first, Persian last).
+assistants, and the short descriptions in 20 languages with proper lang attributes (English first).
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ DESC = ("Free Windows app: paste a YouTube, Instagram, TikTok or X link and get 
 LANG_CODES = {"English": "en", "Español": "es", "Português (Brasil)": "pt-BR", "Français": "fr", "Deutsch": "de", "Italiano": "it",
               "Nederlands": "nl", "Polski": "pl", "Türkçe": "tr", "Русский": "ru", "Українська": "uk", "العربية": "ar", "हिन्दी": "hi",
               "Bahasa Indonesia": "id", "Tiếng Việt": "vi", "ไทย": "th", "日本語": "ja", "한국어": "ko", "简体中文": "zh-Hans",
-              "繁體中文": "zh-Hant", "فارسی": "fa"}
+              "繁體中文": "zh-Hant"}
 
 
 def strip_md(s: str) -> str:

@@ -28,7 +28,7 @@ Do this once, after the repository is public. It takes five minutes and matters 
 
 ```
 video-to-text  youtube-transcript  transcription  speech-to-text  whisper  faster-whisper
-subtitles  srt  vtt  instagram  tiktok  twitter  yt-dlp  windows  desktop-app  pywebview
+subtitles  srt  vtt  instagram  tiktok  twitter  yt-dlp  windows  desktop-app
 offline  privacy  ai-summary  translation  transcript-generator
 ```
 

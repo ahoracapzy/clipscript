@@ -19,7 +19,7 @@ def test_site_has_structured_data_and_all_languages():
     assert {d["@type"] for d in ld} == {"SoftwareApplication", "FAQPage"}
     assert len(ld[1]["mainEntity"]) >= 10
     langs = re.findall(r'<p lang="([\w-]+)"', page)
-    assert langs[0] == "en" and langs[-1] == "fa" and len(langs) == 21      # English first, Persian last
+    assert langs[0] == "en" and "fa" not in langs and len(langs) == 20      # English first; no Persian text on the public pages
     assert "scribe-old" not in page.lower()
 
 

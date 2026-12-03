@@ -50,7 +50,7 @@ not uploaded anywhere and you do not need an account.
 | **Repurpose a video** | Turn a transcript into a social caption, thread, blog post, show notes, quiz or short script. |
 | **Ask the video** | Ask questions about the transcript and get answers with timestamps you can click. |
 | **AI on your own PC (Ollama, LM Studio)** | Press "Find on this PC": summaries, translation and rewrites run with a local model, free, private and without internet. No key needed. |
-| **Persian and Arabic text tidy-up** | Fixes Arabic letters (ي ك), half-spaces after می and before ها, punctuation and digits, offline. |
+| **Arabic-script text tidy-up** | Normalises Arabic letters, spacing, punctuation and digits for right-to-left languages, offline. |
 | **Subtitle shapes** | Standard (2 lines), short one-line subtitles for vertical social videos, or wide. |
 | **Open an existing subtitle file** | Import an SRT or VTT file to edit it, translate it, summarise it or export it again. |
 | **Self-healing downloader** | If a site changes, Clipscript tries several YouTube clients, the newest official yt-dlp (also the nightly channel) and finally reads the media address the page itself plays from. |
@@ -191,7 +191,7 @@ Instructions: [server/README.md](server/README.md).
 ```
 app.py, clipscript_boot.py, clipscript_updater.py, clipscript_update_config.py   the small, stable launcher
 clipscript/        the application (Python): jobs, engines, transcription, AI, library, API for the window
-ui/          the interface (HTML, CSS, JS, no build step) + i18n/ (English, Persian)
+ui/          the interface (HTML, CSS, JS, no build step) + i18n/ (interface languages)
 tools/       release.py (sign and publish updates), healthcheck.py, screenshot and guide generator
 tests/       pytest (backend, updater) and tests/ui (browser checks)
 server/      how to host updates on a VPS
@@ -238,7 +238,6 @@ Clipscript transcribes speech in about 100 languages. Here is what it is, in the
 - **한국어:** YouTube, Instagram, TikTok, X 영상을 텍스트로 변환합니다. 무료 오프라인 영상 받아쓰기, SRT 자막, AI 요약, 번역을 지원합니다.
 - **简体中文：** 将 YouTube、Instagram、TikTok 和 X 的视频转为文字。免费、离线的视频转文字，支持 SRT 字幕、AI 摘要和翻译。
 - **繁體中文：** 將 YouTube、Instagram、TikTok 和 X 的影片轉為文字。免費、離線的影片轉文字，支援 SRT 字幕、AI 摘要與翻譯。
-- **فارسی:** تبدیل ویدیوی یوتیوب، اینستاگرام، تیک‌تاک و X به متن. رونویسی رایگان و آفلاین ویدیو، با زیرنویس SRT، خلاصه‌ی هوش مصنوعی و ترجمه.
 
 ## Keywords
 

@@ -24,4 +24,4 @@ Add the key's id (printed by `make-license.py`, also in `licenses.csv`) to `"rev
 
 * Clipscript is open source (MIT). Someone technical can remove the check from their own copy. The key is for everyone else and for the official app. If bypassing becomes a real problem, the Pro code can move into a signed pack that only licensed users download.
 * One key is not tied to one PC; a leaked key can be revoked as above.
-* Iran-based buyers cannot use card gateways; crypto is the practical route. Check the tax and legal rules of your own country for selling software and receiving crypto.
+* Buyers in some countries cannot use card gateways; crypto is the practical route. Check the tax and legal rules of your own country for selling software and receiving crypto.

@@ -12,13 +12,13 @@ Ideas that are deliberately **not** in 1.0 so the first version can be tested an
 8. **More site-specific helpers** (for example a gallery-dl style fallback for Instagram and X posts) once they can be tested on real Windows machines.
 9. **Subtitle polish:** smarter line breaking per language, and reading-speed checks.
 
-10. **Burn subtitles into a video** (a ready-to-post MP4) with proper Persian/Arabic shaping; needs a bundled font and a test on real Windows.
+10. **Burn subtitles into a video** (a ready-to-post MP4) with proper right-to-left shaping; needs a bundled font and a test on real Windows.
 11. **Command line** (`Clipscript.exe transcribe file.mp3 --srt`) for scripts and batch jobs.
 12. **Live captions of the microphone** while recording, using the same speech model in short chunks.
 
 ## Done in 1.1
 
-* Local AI (Ollama, LM Studio), Persian/Arabic text tidy-up, subtitle shapes, subtitle import.
+* Local AI (Ollama, LM Studio), Arabic-script text tidy-up, subtitle shapes, subtitle import.
 * Downloader: nightly yt-dlp as a last source, and a page scan that finds the media address a page plays from (static scan, then a hidden browser window).
 * Pro (optional, one payment in crypto): two-language subtitles, hide private details, audio clips, meeting minutes. Offline signed license keys; the price and wallet addresses are a signed file on the update server (`tools/pay.py`), so changing an address needs no new app version.
 

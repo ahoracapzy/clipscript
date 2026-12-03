@@ -50,7 +50,7 @@ not uploaded anywhere and you do not need an account.
 | **Repurpose a video** | Turn a transcript into a social caption, thread, blog post, show notes, quiz or short script. |
 | **Ask the video** | Ask questions about the transcript and get answers with timestamps you can click. |
 | **AI on your own PC (Ollama, LM Studio)** | Press "Find on this PC": summaries, translation and rewrites run with a local model, free, private and without internet. No key needed. |
-| **Persian and Arabic text tidy-up** | Fixes Arabic letters (ي ك), half-spaces after می and before ها, punctuation and digits, offline. |
+| **Arabic-script text tidy-up** | Normalises Arabic letters, spacing, punctuation and digits for right-to-left languages, offline. |
 | **Subtitle shapes** | Standard (2 lines), short one-line subtitles for vertical social videos, or wide. |
 | **Open an existing subtitle file** | Import an SRT or VTT file to edit it, translate it, summarise it or export it again. |
 | **Self-healing downloader** | If a site changes, Clipscript tries several YouTube clients, the newest official yt-dlp (also the nightly channel) and finally reads the media address the page itself plays from. |
@@ -139,7 +139,7 @@ The first time Clipscript opens, a four-step tour asks only what it must. You ca
 
 <p align="center"><img src="docs/screens/welcome-2.png" alt="Clipscript screenshot: Step 2: language and theme" width="860"></p>
 
-1. **Interface language.** Buttons and menus switch instantly. English is the default; Persian is listed last. The app can still transcribe and translate about 100 languages whichever you pick.
+1. **Interface language.** Buttons and menus switch instantly. The app can still transcribe and translate about 100 languages whichever you pick.
 2. **Theme.** "Match my PC" follows Windows. Or force Light or Dark.
 3. **Back.** Returns to the previous step.
 
@@ -243,7 +243,7 @@ Everything you do starts here. There is one big box and a few choices underneath
 <p align="center"><img src="docs/screens/home-lang.png" alt="Clipscript screenshot: Choosing a language" width="860"></p>
 
 1. **Search.** Type part of the name in English or in the language itself.
-2. **Recent and all languages.** Languages you used lately come first, then everything alphabetically. Persian is last in the list.
+2. **Recent and all languages.** Languages you used lately come first, then everything alphabetically.
 
 #### Screenshot 14: Several links at once
 
@@ -535,7 +535,7 @@ Six sections. Changes are saved the moment you make them.
 <p align="center"><img src="docs/screens/set-general.png" alt="Clipscript screenshot: General" width="860"></p>
 
 1. **Sections.** General, Speech, AI, Network, Updates, About. A dot shows when an update is waiting.
-2. **Language.** English or Persian (last in the list).
+2. **Language.** Interface language.
 3. **Theme.** Match my PC / Light / Dark.
 4. **Text size.** For the transcript editor.
 5. **Timestamps.** Show them by default.
@@ -659,7 +659,7 @@ Clipscript can be updated **after install, from the owner's own server**, whiche
 2. **Files still work.** Everything that does not need a video site keeps working.
 3. **Side-bar pill.** Red while paused.
 
-### Light theme, Persian, small windows
+### Light theme and small windows
 
 The interface adapts to every window size and every language; nothing overlaps or gets cut off.
 
@@ -677,9 +677,9 @@ The interface adapts to every window size and every language; nothing overlaps o
 
 #### Screenshot 62: A transcript in another language
 
-<p align="center"><img src="docs/screens/look-fa-ws.png" alt="Clipscript screenshot: A transcript in another language" width="860"></p>
+<p align="center"><img src="docs/screens/look-other-lang.png" alt="Clipscript screenshot: A transcript in another language" width="860"></p>
 
-1. **Text direction is automatic.** Each line follows its own language. A Spanish transcript reads left-to-right and an Arabic, Hebrew or Persian one reads right-to-left, even inside an English interface.
+1. **Text direction is automatic.** Each line follows its own language. A Spanish transcript reads left-to-right and an Arabic or Hebrew one reads right-to-left, even inside an English interface.
 2. **Detected language.** The language badge shows what was spoken, so you always know what you are reading.
 
 #### Screenshot 63: A small window
@@ -810,7 +810,7 @@ Instructions: [server/README.md](server/README.md).
 ```
 app.py, clipscript_boot.py, clipscript_updater.py, clipscript_update_config.py   the small, stable launcher
 clipscript/        the application (Python): jobs, engines, transcription, AI, library, API for the window
-ui/          the interface (HTML, CSS, JS, no build step) + i18n/ (English, Persian)
+ui/          the interface (HTML, CSS, JS, no build step) + i18n/ (interface languages)
 tools/       release.py (sign and publish updates), healthcheck.py, screenshot and guide generator
 tests/       pytest (backend, updater) and tests/ui (browser checks)
 server/      how to host updates on a VPS
@@ -857,7 +857,6 @@ Clipscript transcribes speech in about 100 languages. Here is what it is, in the
 - **한국어:** YouTube, Instagram, TikTok, X 영상을 텍스트로 변환합니다. 무료 오프라인 영상 받아쓰기, SRT 자막, AI 요약, 번역을 지원합니다.
 - **简体中文：** 将 YouTube、Instagram、TikTok 和 X 的视频转为文字。免费、离线的视频转文字，支持 SRT 字幕、AI 摘要和翻译。
 - **繁體中文：** 將 YouTube、Instagram、TikTok 和 X 的影片轉為文字。免費、離線的影片轉文字，支援 SRT 字幕、AI 摘要與翻譯。
-- **فارسی:** تبدیل ویدیوی یوتیوب، اینستاگرام، تیک‌تاک و X به متن. رونویسی رایگان و آفلاین ویدیو، با زیرنویس SRT، خلاصه‌ی هوش مصنوعی و ترجمه.
 
 ## Keywords
 
