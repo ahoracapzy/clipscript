@@ -1,8 +1,6 @@
 # What's new: shown to every user in the update box. One line per item:  Short title | One sentence
 # Lines starting with # are ignored. Up to 8 lines. Keep them short and friendly. Replace the lines below for each update.
-AI on your PC | Press "Find on this PC" in Settings > AI to use Ollama or LM Studio: free, private, no key.
-Better Persian text | Arabic letters, half-spaces, punctuation and digits are tidied automatically.
-Subtitle shapes | Choose standard, short (social video) or wide subtitles.
-Import subtitles | Open an existing SRT or VTT file in the library to edit, translate or export it.
-Stronger downloads | If a site breaks, Clipscript now tries the nightly yt-dlp and reads the page's own media address.
-Clipscript Pro | Optional extras: two-language subtitles, hide private details, audio clips and meeting minutes.
+Lighter on your PC | New Computer load setting (Settings > Speech), calmer when the window is idle, and automatic clean-up of old files.
+Dictation anywhere | Press a shortcut in any program, speak, and the words are typed where your cursor is (Settings > Dictation).
+Persian speech model | A new Persian-only model (Nava) is far more accurate. Download it in Settings > Speech, or turn it off there.
+Smoother updates | Long-running sessions stay stable: finished jobs, logs and temporary files no longer pile up.

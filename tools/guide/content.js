@@ -257,6 +257,11 @@ section('settings', '7. Settings', 'Six sections. Changes are saved the moment y
   { id: 'set-speech-dl', title: 'Downloading a model', scene: sc('#/settings/transcription', '', async (p) => { await p.click('[data-mdl="fast"]'); await p.waitForTimeout(2600); }, tall), callouts: [
     C('.modelrow .progress', 'Progress', 'A resumable download: if the connection drops it continues where it stopped.', 'b'),
     C('#mcancel', 'Cancel', 'Stops the download.', 'l')] },
+  { id: 'set-dictation', title: 'Dictation anywhere', scene: sc('#/settings/dictation', '', null, tall), callouts: [
+    C('label:has(#swDict)', 'Turn it on', 'Press the shortcut in any program, speak, press it again: the words are typed where your cursor is. Clipscript must be open (it can be minimised).', 'b'),
+    C('#dictKey', 'Shortcut', 'Click and press the keys you prefer.', 'l'),
+    C('#dictQ', 'Accuracy', 'Fast is usually enough for short phrases.', 'b'),
+    C('label:has(#swDictAi)', 'Tidy with AI (Pro)', 'Adds punctuation and removes filler words with your own AI before typing.', 'l')] },
   { id: 'set-speed', title: 'Speed, accuracy and speakers', scene: sc('#/settings/transcription', '', async (p) => { await p.evaluate(() => document.querySelector('#devSeg').scrollIntoView({ block: 'center' })); await p.waitForTimeout(300); }, tall), callouts: [
     C('#devSeg', 'Graphics card', 'Automatic uses an NVIDIA card when the PC has one that works, and quietly falls back to the processor if it does not.', 'b'),
     C('#gpuNote', 'What was found', 'Tells you whether a usable card was detected.', 'r'),

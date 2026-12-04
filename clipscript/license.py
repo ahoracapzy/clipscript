@@ -26,7 +26,7 @@ from .errors import FriendlyError
 
 LICENSE_PREFIX = b"clipscript-license-v1\n"
 PAY_PREFIX = b"clipscript-pay-v1\n"
-PRO_FEATURES = ("bilingual", "redact", "clip", "minutes", "batch_ai")
+PRO_FEATURES = ("bilingual", "redact", "clip", "minutes", "batch_ai", "dictate_ai")
 FREE_NOTE = "Everything else in Clipscript stays free."
 
 

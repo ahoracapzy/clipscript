@@ -1,7 +1,7 @@
 'use strict';
 /* Settings: General, Transcription, AI, Network, Updates, About. */
 
-const SECTIONS = [['general', 'sliders'], ['transcription', 'mic'], ['ai', 'sparkles'], ['network', 'wifi'], ['pro', 'star'], ['updates', 'upcircle'], ['about', 'info']];
+const SECTIONS = [['general', 'sliders'], ['transcription', 'mic'], ['dictation', 'keyboard'], ['ai', 'sparkles'], ['network', 'wifi'], ['pro', 'star'], ['updates', 'upcircle'], ['about', 'info']];
 const ST = { sec: 'general', aiModels: {} };
 
 Views.settings = {
@@ -18,7 +18,7 @@ Views.settings = {
 };
 function drawSection() {
   const b = $('#setBody'); if (!b) return;
-  const fn = { general: secGeneral, transcription: secTranscription, ai: secAI, network: secNetwork, pro: secPro, updates: secUpdates, about: secAbout }[ST.sec];
+  const fn = { general: secGeneral, transcription: secTranscription, dictation: secDictation, ai: secAI, network: secNetwork, pro: secPro, updates: secUpdates, about: secAbout }[ST.sec];
   b.innerHTML = ''; fn(b);
 }
 const row = (label, desc, ctl, full) => `<div class="srow2"><div class="lbl"><b>${esc(label)}</b>${desc ? `<span>${esc(desc)}</span>` : ''}</div><div class="ctl ${full ? 'full' : ''}">${ctl}</div></div>`;
@@ -70,9 +70,11 @@ function secTranscription(b) {
     row(t('opt.lang'), t('set.lang.def.d'), `<button class="btn" id="defLang">${ic('globe')}${esc(s.default_language && s.default_language !== 'auto' ? langName(s.default_language) : t('lang.auto'))}${ic('down')}</button>`),
     row(t('opt.quality'), '', segHtml('qSeg', ['fast', 'balanced', 'best'].map((q) => [q, t('q.' + q)]), s.quality || 'balanced')),
     row(t('opt.source'), t('src.' + (s.source || 'smart') + '.d'), segHtml('srcSeg', ['smart', 'captions', 'whisper'].map((q) => [q, t('src.' + q)]), s.source || 'smart')),
+    row(t('set.pe'), t('set.pe.d'), segHtml('peSeg', [['nava', t('set.pe.nava')], ['whisper', t('set.pe.whisper')]], s.persian_engine || 'nava')),
   ].join('')) + card(t('set.speed'), '', [
     row(t('set.gpu'), t('set.gpu.d'), segHtml('devSeg', [['auto', t('set.gpu.auto')], ['cpu', t('set.gpu.cpu')], ['cuda', t('set.gpu.cuda')]], s.device || 'auto')),
     `<div class="srow2"><div class="lbl"><span id="gpuNote" class="faint" style="display:flex;gap:7px;align-items:center">${ic('cpu')}…</span><span>${esc(t('set.gpu.help'))}</span></div></div>`,
+    row(t('set.cpu'), t('set.cpu.d'), segHtml('cpuSeg', ['gentle', 'balanced', 'max'].map((q) => [q, t('set.cpu.' + q)]), s.cpu_use || 'balanced')),
     row(t('set.words'), t('set.words.d'), sw('swWords', s.word_timing !== false)),
     row(t('set.clean'), t('set.clean.d'), sw('swClean', !!s.clean_audio)),
   ].join('')) + card(t('set.speakers'), t('set.speakers.d'), [
@@ -92,7 +94,7 @@ function secTranscription(b) {
   bindSw('swWords', 'word_timing'); bindSw('swClean', 'clean_audio', () => resetHomeOpts());
   $('#swSpk').onchange = async (e) => { await saveSettings({ detect_speakers_default: e.target.checked ? 1 : 0 }); resetHomeOpts(); };
   $('#spkPrefix').onchange = (e) => saveSettings({ speaker_prefix: e.target.value });
-  bindSeg('qSeg', (v) => { saveSettings({ quality: v }); resetHomeOpts(); }); bindSeg('srcSeg', (v) => { saveSettings({ source: v }); resetHomeOpts(); drawSection(); });
+  bindSeg('qSeg', (v) => { saveSettings({ quality: v }); resetHomeOpts(); }); bindSeg('peSeg', (v) => saveSettings({ persian_engine: v })); bindSeg('cpuSeg', (v) => saveSettings({ cpu_use: v })); bindSeg('srcSeg', (v) => { saveSettings({ source: v }); resetHomeOpts(); drawSection(); });
   $$('[data-mdl]', b).forEach((x) => { x.onclick = () => { api.model_download(x.dataset.mdl); toast(t('home.model.started'), { kind: 'info' }); pollNow(); }; });
   $$('[data-mdel]', b).forEach((x) => { x.onclick = async () => { if (await confirmBox(t('set.models.del'), t('set.models.del.d'), t('common.delete'), true)) { S.models = await api.model_delete(x.dataset.mdel); drawSection(); } }; });
   const mc = $('#mcancel'); if (mc) mc.onclick = () => api.model_cancel();
@@ -230,4 +232,56 @@ function secAbout(b) {
   $('#abDiag').onclick = async () => copyText(await api.diagnostics(), t('about.diag.done'));
   $('#abLogs').onclick = () => api.open_logs();
   $('#abWelcome').onclick = () => showWelcome();
+}
+
+/* ---------- Dictation (global hotkey) ---------- */
+function comboFromEvent(e) {
+  const k = e.key; if (['Control', 'Alt', 'Shift', 'Meta'].includes(k)) return '';
+  const mods = [e.ctrlKey && 'ctrl', e.altKey && 'alt', e.shiftKey && 'shift', e.metaKey && 'win'].filter(Boolean);
+  let key = k === ' ' ? 'space' : /^F\d{1,2}$/.test(k) ? k.toLowerCase() : /^[a-z0-9]$/i.test(k) ? k.toLowerCase() : '';
+  return key && mods.length ? mods.concat(key).join('+') : '';
+}
+async function secDictation(b) {
+  const s = S.settings;
+  let d = { supported: true, state: 'idle', hotkey: '', error: '', hotkey_ok: false }; try { d = await api.dictation_state(); } catch (e) { /* ignore */ }
+  if (S.view !== 'settings' || ST.sec !== 'dictation') return;
+  const hk = (s.dictation_hotkey || 'ctrl+alt+space');
+  let devs = []; try { const r = await api.record_devices(); devs = r.devices || []; } catch (e) { /* ignore */ }
+  const dsel = `<select class="select" id="dictDev"><option value="">${esc(t('dict.dev.auto'))}</option>${devs.map((x) => `<option value="${esc(x.id)}" ${s.dictation_device === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
+  const err = d.error ? tOr('dict.err.' + d.error, d.error) : '';
+  b.innerHTML = card(t('dict.title'), t('dict.d'), [
+    d.supported ? '' : `<div class="note">${ic('alert')}<span>${esc(t('dict.err.unsupported'))}</span></div>`,
+    row(t('dict.on'), t('dict.on.d'), sw('swDict', !!s.dictation_on)),
+    row(t('dict.key'), t('dict.key.d'), `<input class="input" id="dictKey" readonly dir="ltr" value="${esc(hk)}" style="width:190px;text-align:center" placeholder="${esc(t('dict.key.ph'))}">`),
+    row(t('dict.dev'), t('dict.dev.d'), dsel),
+    row(t('dict.acc'), t('dict.acc.d'), segHtml('dictQ', ['fast', 'balanced', 'best'].map((q) => [q, t('q.' + q)]), s.dictation_quality || 'fast')),
+    row(t('dict.ai'), t('dict.ai.d'), sw('swDictAi', !!s.dictation_ai)),
+    `<div class="srow2"><div class="lbl"><span id="dictNote" class="faint" style="display:flex;gap:7px;align-items:center">${ic(err ? 'alert' : 'info')}<span>${esc(err || t('dict.note'))}</span></span></div>
+      <div class="ctl"><button class="btn" id="dictTest">${ic('mic')}${esc(t('dict.test'))}</button></div></div>`,
+  ].join(''));
+  bindSw('swDict', 'dictation_on', () => setTimeout(drawSection, 400));
+  bindSw('swDictAi', 'dictation_ai', null);
+  const ai = $('#swDictAi'); if (ai) ai.onchange = async () => {
+    const r = await api.settings_set({ dictation_ai: ai.checked });
+    if (r.ok) S.settings = r.settings; else { ai.checked = false; if (!proToast(r.error)) toast(r.error && r.error.title ? r.error.title : String(r.error), { kind: 'bad' }); }
+  };
+  const dd = $('#dictDev'); if (dd) dd.onchange = () => saveSettings({ dictation_device: dd.value });
+  bindSeg('dictQ', (v) => saveSettings({ dictation_quality: v }));
+  const k = $('#dictKey'); if (k) {
+    k.onkeydown = async (e) => { e.preventDefault(); const c = comboFromEvent(e); if (!c) return; k.value = c; await saveSettings({ dictation_hotkey: c }); setTimeout(drawSection, 400); };
+    k.onfocus = () => { k.select(); k.dataset.old = k.value; k.value = t('dict.key.press'); }; k.onblur = () => { if (k.value === t('dict.key.press')) k.value = k.dataset.old || hk; };
+  }
+  const test = $('#dictTest'); if (test) test.onclick = async () => {
+    const r = await api.dictation_toggle();
+    const note = $('#dictNote span'); const btn = $('#dictTest');
+    const paint = (st) => { if (btn) btn.lastChild.textContent = t(st === 'listening' ? 'dict.test.stop' : 'dict.test'); if (note) note.textContent = st === 'idle' ? t('dict.note') : t('dict.state.' + st); };
+    if (r && r.ok === false && r.error) { if (note) note.textContent = tOr('dict.err.' + r.error, r.error); return; }
+    let n = 0;
+    const tick = async () => {
+      if (S.view !== 'settings' || ST.sec !== 'dictation' || ++n > 200) return;
+      const x = await api.dictation_state(); paint(x.state);
+      if (x.state !== 'idle' || n < 2) setTimeout(tick, 700); else if (note) note.textContent = x.error ? tOr('dict.err.' + x.error, x.error) : (x.last ? t('dict.heard') + ' ' + x.last : t('dict.err.nothing'));
+    };
+    tick();
+  };
 }

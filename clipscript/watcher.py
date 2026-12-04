@@ -130,8 +130,13 @@ class Watcher:
         self._stop.set()
 
     def _loop(self) -> None:
-        while not self._stop.wait(self._interval):
+        was_on = True            # first pass always runs so a stale "active" flag gets cleared
+        while not self._stop.wait(self._interval if was_on else max(self._interval, 20.0)):
             try:
+                on = bool(self._settings.get("watch_on"))
+                if not on and not was_on:
+                    continue                                          # switched off: no disk work at all
+                was_on = on
                 self.scan_once()
             except Exception as e:  # noqa: BLE001
                 log.get().warning("watch folder scan failed: %s", e)

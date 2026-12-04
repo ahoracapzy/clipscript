@@ -290,6 +290,18 @@ const ok = (c, m) => { n++; if (!c) { fails.push(m); console.log('FAIL', m); } }
   ok((await txt(p, '#gpuNote')).includes('No usable NVIDIA'), 'settings explains when no graphics card is usable');
   await p.click('#devSeg [data-v="cpu"]'); await p.waitForTimeout(150);
   ok(await p.evaluate(() => S.settings.device) === 'cpu', 'device choice is saved');
+  await p.click('#cpuSeg [data-v="gentle"]'); await p.waitForTimeout(150);
+  ok(await p.evaluate(() => S.settings.cpu_use) === 'gentle', 'computer load choice is saved');
+  p = await mk('#/settings/dictation'); await p.waitForSelector('#dictKey');
+  ok((await p.inputValue('#dictKey')) === 'ctrl+alt+space', 'dictation shows the default shortcut');
+  await p.check('#swDict'); await p.waitForTimeout(700);
+  ok(await p.evaluate(() => S.settings.dictation_on) === true, 'dictation can be switched on');
+  await p.click('#dictQ [data-v="best"]'); await p.waitForTimeout(150);
+  ok(await p.evaluate(() => S.settings.dictation_quality) === 'best', 'dictation accuracy is saved');
+  await p.click('#dictKey'); await p.keyboard.press('Control+Shift+KeyK'); await p.waitForTimeout(700);
+  ok(await p.evaluate(() => S.settings.dictation_hotkey) === 'ctrl+shift+k', 'a new shortcut is captured from the keys pressed');
+  await p.click('#dictTest'); await p.waitForTimeout(900);
+  ok((await txt(p, '#dictNote')).includes('Listening'), 'the test button starts listening and says so');
   p = await mk('&gpu#/settings/transcription'); await p.waitForTimeout(200);
   ok((await txt(p, '#gpuNote')).includes('NVIDIA graphics card found'), 'settings shows a detected graphics card');
   await p.check('#swSpk'); await p.waitForTimeout(100);
@@ -356,7 +368,7 @@ const ok = (c, m) => { n++; if (!c) { fails.push(m); console.log('FAIL', m); } }
   ok((await txt(p, '.banner')).includes('free plan'), 'Pro page starts on the free plan');
   ok(await p.locator('.pro-coin').count() === 2, 'both wallet addresses from the signed page are listed');
   ok((await txt(p, '.pro-price')).includes('24'), 'the price is shown');
-  ok(await p.locator('.notes li').count() === 4, 'four Pro features are listed');
+  ok(await p.locator('.notes li').count() === 5, 'five Pro features are listed');
   await p.click('[data-copyaddr="0"]'); await p.waitForTimeout(150);
   ok((await p.evaluate(() => navigator.clipboard.readText())).startsWith('TXYZ'), 'Copy address copies the TRC20 address');
   await p.click('[data-qr="1"]'); await p.waitForSelector('[data-qrbox="1"] svg');

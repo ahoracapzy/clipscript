@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 const path = require('path');
 const BASE = 'file://' + path.resolve(__dirname, '../../ui/index.html');
 const SIZES = [[1440, 900], [1280, 800], [1000, 700], [800, 600], [620, 760], [480, 800], [360, 640]];
-const ROUTES = ['#/home', '#/library', '#/item/demo-1', '#/settings/general', '#/settings/transcription', '#/settings/ai', '#/settings/network', '#/settings/pro', '#/settings/updates', '#/settings/about'];
+const ROUTES = ['#/home', '#/library', '#/item/demo-1', '#/settings/general', '#/settings/transcription', '#/settings/dictation', '#/settings/ai', '#/settings/network', '#/settings/pro', '#/settings/updates', '#/settings/about'];
 const SCENES = ['', '&jobs=mixed', '&upd=required', '&upd=locked'];
 
 (async () => {

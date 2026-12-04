@@ -81,7 +81,7 @@ All of this can happen on your own computer, with no internet, so your recording
 
   const D = {
     lic: { pro: false }, settings: null, jobs: [], seq: 0, items: [], dl: { state: 'idle', quality: '', pct: 0, message: '' }, upd: null, task: { state: 'idle', done: 0, total: 0 },
-    models: [{ key: 'fast', name: 'Fast', mb: 145, ready: false, path: '' }, { key: 'balanced', name: 'Balanced', mb: 484, ready: true, path: '' }, { key: 'best', name: 'Best', mb: 1620, ready: false, path: '' }],
+    models: [{ key: 'fast', name: 'Fast', mb: 145, ready: false, path: '' }, { key: 'balanced', name: 'Balanced', mb: 484, ready: true, path: '' }, { key: 'best', name: 'Best', mb: 1620, ready: false, path: '' }, { key: 'nava', name: 'Persian (Nava)', mb: 1620, ready: false, path: '' }],
     ai: [{ id: 'gemini', name: 'Google Gemini', model: 'gemini-flash-latest', base: 'https://generativelanguage.googleapis.com/v1beta/openai', has_key: true, enabled: true, key_url: 'https://aistudio.google.com/apikey', free: true, custom: false },
       { id: 'openrouter', name: 'OpenRouter', model: 'meta-llama/llama-3.3-70b-instruct:free', base: '', has_key: false, enabled: true, key_url: 'https://openrouter.ai/keys', free: true, custom: false },
       { id: 'mistral', name: 'Mistral', model: 'mistral-small-latest', base: '', has_key: false, enabled: true, key_url: 'https://console.mistral.ai/api-keys', free: true, custom: false },
@@ -91,7 +91,7 @@ All of this can happen on your own computer, with no internet, so your recording
       { id: 'ollama', name: 'Ollama (on this PC)', model: '', base: 'http://localhost:11434/v1', has_key: false, enabled: true, key_url: 'https://ollama.com/download', free: true, custom: false, local: true }],
     clip: '', audioUrl: null,
   };
-  const SET = { fa_polish: true, fa_digits: 'keep', sub_layout: 'standard', redact_kinds: ['email', 'phone', 'card'], redact_words: '', ui_language: 'en', theme: 'dark', output_dir: '', default_language: 'auto', quality: 'balanced', source: 'smart', keep_audio: true, audio_kbps: 96,
+  const SET = { persian_engine: 'nava', cpu_use: 'balanced', dictation_on: false, dictation_hotkey: 'ctrl+alt+space', dictation_quality: 'fast', dictation_ai: false, fa_polish: true, fa_digits: 'keep', sub_layout: 'standard', redact_kinds: ['email', 'phone', 'card'], redact_words: '', ui_language: 'en', theme: 'dark', output_dir: '', default_language: 'auto', quality: 'balanced', source: 'smart', keep_audio: true, audio_kbps: 96,
     extras: { summary: true, simple: false, points: false, chapters: true }, translate_to: '', reply_language: '', ai_order: [], ai_models: {}, ai_bases: {}, ai_disabled: [],
     proxy: '', cookies_browser: '', cookies_file: '', hf_endpoint: '', vocab: '', watch_on: false, watch_folder: '', alert_done: true, auto_update_engines: true, extra_update_urls: [], clipboard_watch: true, recent_languages: ['en', 'es'],
     welcome_done: !Q.has('first'), window: {}, font_size: 15, show_timestamps: true, intro_anim: true,
@@ -185,7 +185,7 @@ All of this can happen on your own computer, with no internet, so your recording
 
   window.DemoBackend = {
     _D: D, _setUpd: setUpd,
-    async bootstrap() { return { version: '1.0.0', api_version: 1, shell: '1.0.0', platform: 'win32', frozen: false, settings: D.settings, out_dir: 'C:\\Users\\You\\Documents\\Clipscript', models: D.models, ai: D.ai, ai_kinds: ['caption', 'thread', 'blog', 'notes', 'quiz', 'script', 'minutes'], update: D.upd, first_run: !D.settings.welcome_done }; },
+    async bootstrap() { return { version: '1.2.0', api_version: 1, shell: '1.0.0', platform: 'win32', frozen: false, settings: D.settings, out_dir: 'C:\\Users\\You\\Documents\\Clipscript', models: D.models, ai: D.ai, ai_kinds: ['caption', 'thread', 'blog', 'notes', 'quiz', 'script', 'minutes'], update: D.upd, first_run: !D.settings.welcome_done }; },
     async poll() {
       simulate();
       if (D.dl.state === 'running') { D.dl.pct = Math.min(100, D.dl.pct + 7); D.dl.message = Math.round(D.dl.pct * 4.84) + ' / 484 MB'; if (D.dl.pct >= 100) { D.dl.state = 'done'; D.models.forEach((m) => { if (m.key === D.dl.quality) m.ready = true; }); } }
@@ -194,6 +194,8 @@ All of this can happen on your own computer, with no internet, so your recording
       return { jobs: D.jobs.map(view), model_dl: { ...D.dl }, update: D.upd, update_task: { ...D.task }, voice_task: { ...(D.voice || { state: 'idle' }) }, dropped: [], busy: D.jobs.some((j) => ['queued', 'running'].includes(j.state)) };
     },
     async gpu_status() { return { cards: Q.has('gpu') ? 1 : 0, using: Q.has('gpu') }; },
+    async dictation_state() { return { supported: true, enabled: !!SET.dictation_on, state: D.dict ? 'listening' : 'idle', hotkey: 'Ctrl+Alt+Space', hotkey_ok: true, error: '', last: '', seconds: 0 }; },
+    async dictation_toggle() { D.dict = !D.dict; return { ok: true }; },
     async record_devices() { return { supported: !Q.has('norec'), devices: Q.has('nomic') ? [] : [{ id: 'mic1', name: 'Microphone (Realtek High Definition Audio)' }, { id: 'mix', name: 'Stereo Mix (Realtek High Definition Audio)' }, { id: 'usb', name: 'USB Podcast Microphone' }] }; },
     async record_start(dev) { D.rec = { t0: now(), dev }; return { ok: true, path: 'C:\\Users\\You\\Recording.mka' }; },
     async record_state() { const el = D.rec ? now() - D.rec.t0 : 0; return { recording: !!D.rec, seconds: Math.floor(el), level: D.rec ? -38 + Math.sin(el * 7) * 14 + Math.sin(el * 2.3) * 6 : -90, device: '', error: null, path: '' }; },

@@ -449,7 +449,16 @@ Six sections. Changes are saved the moment you make them.
 1. **Progress.** A resumable download: if the connection drops it continues where it stopped.
 2. **Cancel.** Stops the download.
 
-### Figure 49. Speed, accuracy and speakers
+### Figure 49. Dictation anywhere
+
+![Dictation anywhere](screens/set-dictation.png)
+
+1. **Turn it on.** Press the shortcut in any program, speak, press it again: the words are typed where your cursor is. Clipscript must be open (it can be minimised).
+2. **Shortcut.** Click and press the keys you prefer.
+3. **Accuracy.** Fast is usually enough for short phrases.
+4. **Tidy with AI (Pro).** Adds punctuation and removes filler words with your own AI before typing.
+
+### Figure 50. Speed, accuracy and speakers
 
 ![Speed, accuracy and speakers](screens/set-speed.png)
 
@@ -458,7 +467,7 @@ Six sections. Changes are saved the moment you make them.
 3. **Time every word.** Lets you jump to any word, follows the spoken word while playing, and cuts subtitles exactly.
 4. **Find speakers.** Switch on to label voices in every new transcript.
 
-### Figure 50. AI
+### Figure 51. AI
 
 ![AI](screens/set-ai.png)
 
@@ -470,7 +479,7 @@ Six sections. Changes are saved the moment you make them.
 6. **Test.** Checks the key with a tiny request.
 7. **Order.** Providers are tried top to bottom. If one runs out of free quota, the next takes over automatically.
 
-### Figure 51. Network
+### Figure 52. Network
 
 ![Network](screens/set-network.png)
 
@@ -479,7 +488,7 @@ Six sections. Changes are saved the moment you make them.
 3. **Cookies file.** Advanced alternative: a cookies.txt exported from your browser.
 4. **Privacy.** The sign-in stays on this PC and is only used to fetch the video you asked for.
 
-### Figure 52. Updates
+### Figure 53. Updates
 
 ![Updates](screens/set-updates.png)
 
@@ -491,7 +500,7 @@ Six sections. Changes are saved the moment you make them.
 6. **Install from a file.** Got a .clipscriptupdate file (for example via Telegram)? Install it here without any internet access to the update server.
 7. **Extra addresses.** Optional backup update addresses.
 
-### Figure 53. About
+### Figure 54. About
 
 ![About](screens/set-about.png)
 
@@ -505,13 +514,13 @@ Six sections. Changes are saved the moment you make them.
 
 Clipscript can be updated **after install, from the owner's own server**, whichever way people got the app (installer, portable zip or source code). A copy only ever accepts updates signed with the owner's key. If an update is *required*, every person gets **10 days, counted from the first time their own copy sees it**, and one friendly explanation per day.
 
-### Figure 54. A quiet hint
+### Figure 55. A quiet hint
 
 ![A quiet hint](screens/upd-pill.png)
 
 1. **Update ready.** Optional updates (like a new download engine) are just a small pill in the side bar. Click it to see what is new.
 
-### Figure 55. The daily dialog: why, and how long
+### Figure 56. The daily dialog: why, and how long
 
 ![The daily dialog: why, and how long](screens/upd-daily.png)
 
@@ -521,20 +530,20 @@ Clipscript can be updated **after install, from the owner's own server**, whiche
 4. **Remind me tomorrow.** Closes the box until tomorrow.
 5. **Always available.** The same dialog opens from the side bar any time.
 
-### Figure 56. Installing
+### Figure 57. Installing
 
 ![Installing](screens/upd-progress.png)
 
 1. **Progress.** Downloads each part, verifies its fingerprint, then installs.
 
-### Figure 57. Restart to finish
+### Figure 58. Restart to finish
 
 ![Restart to finish](screens/upd-restart.png)
 
 1. **Restart now.** The app closes and opens again by itself. If the new version fails to start twice, the previous version is restored automatically.
 2. **Later.** Keeps working; a "Restart to finish" pill waits in the side bar.
 
-### Figure 58. After the 10 days
+### Figure 59. After the 10 days
 
 ![After the 10 days](screens/upd-locked.png)
 
@@ -542,7 +551,7 @@ Clipscript can be updated **after install, from the owner's own server**, whiche
 2. **Continue without downloading.** Closes the box so you can keep working.
 3. **Update now.** Brings downloads back immediately.
 
-### Figure 59. The locked state on the home screen
+### Figure 60. The locked state on the home screen
 
 ![The locked state on the home screen](screens/upd-locked-home.png)
 
@@ -554,40 +563,40 @@ Clipscript can be updated **after install, from the owner's own server**, whiche
 
 The interface adapts to every window size and every language; nothing overlaps or gets cut off.
 
-### Figure 60. Light theme
+### Figure 61. Light theme
 
 ![Light theme](screens/look-light.png)
 
 1. **Same app, light colors.** Choose Light, Dark or "Match my PC" in Settings → General.
 
-### Figure 61. Light theme: workspace
+### Figure 62. Light theme: workspace
 
 ![Light theme: workspace](screens/look-light-ws.png)
 
 1. **Comfortable reading.** High contrast text; timestamps and badges keep their meaning in both themes.
 
-### Figure 62. A transcript in another language
+### Figure 63. A transcript in another language
 
 ![A transcript in another language](screens/look-other-lang.png)
 
 1. **Text direction is automatic.** Each line follows its own language. A Spanish transcript reads left-to-right and an Arabic or Hebrew one reads right-to-left, even inside an English interface.
 2. **Detected language.** The language badge shows what was spoken, so you always know what you are reading.
 
-### Figure 63. A small window
+### Figure 64. A small window
 
 ![A small window](screens/look-small.png)
 
 1. **Compact side bar.** Below about 1060 px the side bar shrinks to icons.
 2. **Everything reflows.** Text wraps instead of being cut off.
 
-### Figure 64. A very narrow window
+### Figure 65. A very narrow window
 
 ![A very narrow window](screens/look-phone.png)
 
 1. **Transcript / Assistant.** In a narrow window the two sides become two pages you flip between.
 2. **Navigation at the bottom.** The side bar moves to the bottom edge.
 
-### Figure 65. Keyboard shortcuts (F1)
+### Figure 66. Keyboard shortcuts (F1)
 
 ![Keyboard shortcuts (F1)](screens/look-shortcuts.png)
 

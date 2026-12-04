@@ -58,6 +58,9 @@ not uploaded anywhere and you do not need an account.
 | **Hide private details (Pro)** | Blank out e-mails, phone numbers, bank cards, IBANs, links and names you list before you share a transcript. |
 | **Audio clips (Pro)** | Right-click lines and save that part as its own MP3. |
 | **Meeting minutes (Pro)** | Decisions and action items from a recording. |
+| **Dictation anywhere** | Press a shortcut in any Windows program, speak, press it again: the words are typed where your cursor is. Offline, with the same speech models. |
+| **AI-tidy dictation (Pro)** | Punctuation added and filler words removed by your own AI before the text is typed. |
+| **Light on your PC** | Choose Gentle, Balanced or Maximum computer load; speech recognition runs at lower priority so other programs stay smooth, animations pause when the window is hidden, and old temporary files are cleaned up automatically. |
 | **Export formats** | TXT, Word (.docx), Markdown, HTML page, CSV spreadsheet, SRT, VTT, JSON, plus an MP3 of the audio. |
 | **Your own word list** | Add names, brands and technical terms in Settings so the speech model spells them correctly. |
 | **Whole folders** | Pick a folder and Clipscript queues every audio and video file inside it. |

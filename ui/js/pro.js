@@ -1,7 +1,7 @@
 'use strict';
 /* Clipscript Pro (key, price, crypto payment details signed by the author) and the text/subtitle options in Settings. */
 
-const PRO_FEATS = ['bilingual', 'hide', 'clip', 'minutes'];
+const PRO_FEATS = ['bilingual', 'hide', 'clip', 'minutes', 'dictate'];
 const REDACT_KINDS = ['email', 'phone', 'card', 'iban', 'url', 'ip'];
 
 async function secPro(b) {

@@ -15,7 +15,7 @@ from pathlib import Path
 
 from . import ai as ai_mod
 from . import inbox, phone, qr
-from . import clips, engines, errors, formats, license as license_mod, log, redact as redact_mod, models, paths, recorder, secrets_store, speakers, transcribe, winutil
+from . import clips, dictation, engines, errors, formats, housekeeping, license as license_mod, log, redact as redact_mod, models, paths, recorder, secrets_store, speakers, transcribe, winutil
 from .jobs import JobManager, ModelDownloads
 from .library import Library
 from .languages import name_of
@@ -65,6 +65,11 @@ class Api:
         self._watcher = Watcher(self._settings, lambda ps: self._jobs.enqueue_files(ps, {}))
         self._watcher.start()
         self._recorder = recorder.Recorder(paths.data_dir() / "recordings")
+        self._dictation = dictation.Dictation(self._settings, paths.data_dir() / "dictation", self._license, self._ai)
+        try:
+            self._dictation.apply_settings()
+        except Exception as e:  # noqa: BLE001
+            self._log.warning("dictation hotkey not started: %s", e)
         recorder.prune(paths.data_dir() / "recordings")
         recorder.prune(paths.data_dir() / "phone", pattern="*")
         self._phone: phone.PhoneServer | None = None
@@ -167,6 +172,10 @@ class Api:
                 self._do_check()
             except Exception as e:  # noqa: BLE001
                 self._log.info("update check failed: %s", e)
+            try:
+                housekeeping.run(self._lib.root())
+            except Exception as e:  # noqa: BLE001
+                self._log.info("housekeeping failed: %s", e)
             for _ in range(24 * 6):  # once a day
                 if self._quitting:
                     return
@@ -226,7 +235,14 @@ class Api:
                 probe.unlink()
             except OSError as e:
                 return {"ok": False, "error": f"Can't write to that folder: {e}"}
+        if patch.get("dictation_ai") and not self._license.is_pro():
+            return {"ok": False, "error": errors.to_dict(errors.FriendlyError("pro_required", details="dictate_ai"))}
         new = self._settings.update(patch)
+        if any(k.startswith("dictation_") for k in patch):
+            try:
+                self._dictation.apply_settings()
+            except Exception as e:  # noqa: BLE001
+                self._log.warning("dictation: %s", e)
         if "watch_on" in patch or "watch_folder" in patch:
             try:
                 self._watcher.scan_once()          # takes the "already there" baseline right now, not 8 seconds later
@@ -442,6 +458,14 @@ class Api:
             return {"ok": True, "path": str(path)}
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": errors.to_dict(e)}
+
+    # ---- dictation (global hotkey, text typed where the cursor is)
+    def dictation_state(self) -> dict:
+        return self._dictation.state()
+
+    def dictation_toggle(self) -> dict:
+        """The same as pressing the hotkey (for the test button in Settings)."""
+        return self._dictation.toggle()
 
     def speakers_status(self) -> dict:
         return {"engine": speakers.available(), "models": speakers.is_ready(), "mb": round(speakers.TOTAL_BYTES / 1e6)}
@@ -945,6 +969,7 @@ class Api:
         self._quitting = True
         try:
             self._recorder.stop()
+            self._dictation.shutdown()
             if self._phone:
                 self._phone.stop()
         except Exception:  # noqa: BLE001

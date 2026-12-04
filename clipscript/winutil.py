@@ -1,8 +1,10 @@
 """Windows integration with safe fallbacks so the code also runs on Linux/macOS for development."""
 from __future__ import annotations
 
+import contextlib
 import os
 import subprocess
+import threading
 import sys
 import time
 from pathlib import Path
@@ -195,3 +197,63 @@ def flash_taskbar(sound: bool = True) -> None:
             winsound.MessageBeep(winsound.MB_ICONASTERISK)
     except Exception:  # noqa: BLE001
         pass
+
+
+# ---------------------------------------------------------------- keep the PC responsive during heavy work
+BELOW_NORMAL = 0x00004000
+_prio_lock = threading.Lock()
+_prio = {"users": 0, "old": None}
+
+
+def _get_prio():
+    """Current priority class of this program (Windows), or None."""
+    if not IS_WIN:
+        return None
+    import ctypes
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.GetCurrentProcess.restype = wintypes.HANDLE
+    k32.GetPriorityClass.argtypes = [wintypes.HANDLE]
+    k32.GetPriorityClass.restype = wintypes.DWORD
+    return int(k32.GetPriorityClass(k32.GetCurrentProcess())) or None
+
+
+def _set_prio(value) -> bool:
+    if not IS_WIN or not value:
+        return False
+    import ctypes
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.GetCurrentProcess.restype = wintypes.HANDLE
+    k32.SetPriorityClass.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    k32.SetPriorityClass.restype = wintypes.BOOL
+    return bool(k32.SetPriorityClass(k32.GetCurrentProcess(), int(value)))
+
+
+@contextlib.contextmanager
+def lower_priority():
+    """Run heavy work (speech recognition, audio conversion) at 'below normal' priority so the rest of the PC stays smooth.
+    Programs started inside inherit it. Nested or parallel uses share one change; the old priority comes back at the end.
+    Does nothing (and never fails) on systems where it is not supported."""
+    entered = False
+    try:
+        with _prio_lock:
+            if _prio["users"] == 0:
+                _prio["old"] = _get_prio()
+                if _prio["old"] and _prio["old"] != BELOW_NORMAL:
+                    _set_prio(BELOW_NORMAL)
+            _prio["users"] += 1
+            entered = True
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        yield
+    finally:
+        if entered:
+            try:
+                with _prio_lock:
+                    _prio["users"] -= 1
+                    if _prio["users"] == 0 and _prio["old"] and _prio["old"] != BELOW_NORMAL:
+                        _set_prio(_prio["old"])
+            except Exception:  # noqa: BLE001
+                pass

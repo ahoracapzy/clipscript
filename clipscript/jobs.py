@@ -200,8 +200,19 @@ class JobManager:
             self._cv.notify_all()
 
     # ----- internals -----
+    MAX_FINISHED = 50
+
     def _touch(self) -> None:
         self.rev += 1
+
+    def _trim_finished(self) -> None:
+        """Keep the list short on a machine that stays on for weeks (caller holds the lock). Oldest finished go first."""
+        done = [(j.get("finished") or j.get("created") or 0, k) for k, j in self._jobs.items()
+                if j["state"] in ("done", "error", "cancelled")]
+        if len(done) > self.MAX_FINISHED:
+            for _, k in sorted(done)[:len(done) - self.MAX_FINISHED]:
+                self._jobs.pop(k, None)
+                self._cancel.pop(k, None)
 
     def _ensure_thread(self) -> None:
         if not self._started:
@@ -238,6 +249,7 @@ class JobManager:
             finally:
                 with self._cv:
                     job["finished"] = time.time()
+                    self._trim_finished()
                     self._touch()
 
     def _announce(self, job, ok: bool) -> None:
@@ -376,7 +388,7 @@ class JobManager:
             audio = engines.download_audio(job["source"], folder / "_work", s, engine_name, prog_dl, say, cancel)
         else:
             audio = Path(job["source"])
-        q = o["quality"]
+        q = models.pick_engine(o["quality"], lang, str(s.get("persian_engine") or "nava"))
         if not models.is_ready(q):
             def prog_m(done, total):
                 self._step(job, "transcript", 0.25 + 0.10 * min(1, done / max(total, 1)), "downloading_model",
@@ -403,7 +415,8 @@ class JobManager:
 
         segs, info2 = transcribe.run(audio, models.model_dir(q), lang, q, prog_t, cancel, vocab=str(s.get("vocab") or ""),
                                      device=str(s.get("device") or "auto"), words=bool(s.get("word_timing", True)),
-                                     clean_audio=bool(o.get("clean_audio", s.get("clean_audio", False))), on_segment=live)
+                                     clean_audio=bool(o.get("clean_audio", s.get("clean_audio", False))), on_segment=live,
+                                     chunked=(q == "nava"), cpu_use=str(s.get("cpu_use") or "balanced"))
         job["preview"] = ""
         if info2.get("device") == "cuda":
             job["device"] = "cuda"

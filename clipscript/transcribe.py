@@ -1,25 +1,40 @@
 """Local speech recognition with faster-whisper (CPU, int8)."""
 from __future__ import annotations
 
+import gc
 import os
 import subprocess
 import tempfile
 import threading
 from pathlib import Path
 
-from . import engines, formats, log
+from . import engines, formats, log, winutil
 from .errors import Cancelled, FriendlyError
 
 _lock = threading.Lock()
-_cache: dict = {"dir": None, "model": None, "device": "cpu", "gpu_bad": False}
+_cache: dict = {"dir": None, "model": None, "device": "cpu", "gpu_bad": False, "cpu_use": "balanced", "loaded_use": None}
 CLEAN_FILTER = "highpass=f=80,afftdn=nr=10:nf=-30,dynaudnorm=p=0.9:m=10"
-BEAM = {"fast": 1, "balanced": 3, "best": 5}
+BEAM = {"fast": 1, "balanced": 3, "best": 5, "nava": 5}
+SR = 16000
+
+
+def threads_for(mode: str, cores: int | None = None) -> int:
+    """CPU threads for speech recognition. gentle: about half the cores; balanced (default): all but two; max: all."""
+    n = cores or os.cpu_count() or 4
+    if mode == "gentle":
+        return max(1, min(4, n // 2))
+    if mode == "max":
+        return max(2, min(16, n))
+    return max(2, min(8, n - 2))
 
 
 def release() -> None:
     """Free the model's memory when nothing is queued."""
     with _lock:
-        _cache["dir"], _cache["model"] = None, None
+        had = _cache["model"] is not None
+        _cache["dir"], _cache["model"], _cache["loaded_use"] = None, None, None
+    if had:
+        gc.collect()
 
 
 def gpu_count() -> int:
@@ -42,7 +57,8 @@ def resolve_device(pref: str) -> str:
 
 def _load(model_dir: Path, device: str = "cpu"):
     with _lock:
-        if _cache["dir"] == str(model_dir) and _cache["model"] is not None and _cache["device"] == device:
+        if (_cache["dir"] == str(model_dir) and _cache["model"] is not None and _cache["device"] == device
+                and (device == "cuda" or _cache["loaded_use"] == _cache["cpu_use"])):
             return _cache["model"]
         from faster_whisper import WhisperModel
         model = None
@@ -59,13 +75,13 @@ def _load(model_dir: Path, device: str = "cpu"):
                 _cache["gpu_bad"] = True
         if model is None:
             try:
-                threads = max(2, min(8, (os.cpu_count() or 4) - 1))
+                threads = threads_for(_cache["cpu_use"])
                 model = WhisperModel(str(model_dir), device="cpu", compute_type="int8", cpu_threads=threads)
             except MemoryError as e:
                 raise FriendlyError("oom", details=str(e)) from e
             except Exception as e:  # noqa: BLE001
                 raise FriendlyError("model_load", details=f"{type(e).__name__}: {e}") from e
-        _cache.update(dir=str(model_dir), model=model, device=used)
+        _cache.update(dir=str(model_dir), model=model, device=used, loaded_use=_cache["cpu_use"])
         return model
 
 
@@ -129,13 +145,91 @@ def decode_pcm(src: Path, cancel=None, clean: bool = False):
     return np.frombuffer(bytes(buf[: n * 4]), dtype=np.float32)
 
 
+def plan_chunks(spans, sr: int = SR, max_len: float = 14.0, min_len: float = 2.5, join_gap: float = 0.6):
+    """Group speech spans (sample positions) into subtitle-sized pieces of at most `max_len` seconds.
+    Very short pieces are joined to the next one when the pause between them is small."""
+    out: list[list[float]] = []
+    cur = None
+    for sp in spans:
+        s, e = sp["start"] / sr, sp["end"] / sr
+        if cur is None:
+            cur = [s, e]
+        elif s - cur[1] <= join_gap and e - cur[0] <= max_len:
+            cur[1] = e
+        elif cur[1] - cur[0] < min_len and s - cur[1] <= 2.0 and e - cur[0] <= max_len + 4:
+            cur[1] = e
+        else:
+            out.append(cur)
+            cur = [s, e]
+    if cur is not None:
+        out.append(cur)
+    return [(a, b) for a, b in out if b - a > 0.2]
+
+
+def _speech_spans(samples):
+    """Speech spans from the same voice detector the speech engine uses; fixed 12 s windows if it is not available."""
+    try:
+        from faster_whisper.vad import VadOptions, get_speech_timestamps
+        spans = get_speech_timestamps(samples, VadOptions(min_silence_duration_ms=450, max_speech_duration_s=14,
+                                                          speech_pad_ms=200))
+        if spans:
+            return spans
+    except Exception as e:  # noqa: BLE001
+        log.get().info("voice detector not available (%s): using fixed windows", e)
+    step = 12 * SR
+    return [{"start": i, "end": min(i + step, len(samples))} for i in range(0, len(samples), step)]
+
+
+def _run_chunked(audio, model_dir, language, quality, progress, cancel, dev, clean_audio, on_segment):
+    """For models without timestamps (Nava): cut the audio at pauses, transcribe each piece on its own, and give every
+    line the start and end of its piece. This avoids Whisper's long-audio mode, which the model's authors say hurts accuracy."""
+    model = _load(model_dir, dev)
+    samples = decode_pcm(audio, cancel, clean_audio)
+    total = len(samples) / SR
+    beam = BEAM.get(quality, 5)
+    segs = []
+    for a, b in plan_chunks(_speech_spans(samples)):
+        if cancel is not None and cancel.is_set():
+            raise Cancelled()
+        piece = samples[int(max(0.0, a - 0.15) * SR): int(min(total, b + 0.15) * SR)]
+        try:
+            it, _info = model.transcribe(piece, language=language or "fa", without_timestamps=True, beam_size=beam,
+                                         condition_on_previous_text=False, vad_filter=False)
+            text = " ".join((x.text or "").strip() for x in it).strip()
+        except MemoryError as e:
+            raise FriendlyError("oom", details=str(e)) from e
+        if text:
+            d = formats.seg(a, b, text, None, None)
+            segs.append(d)
+            if on_segment is not None:
+                try:
+                    on_segment(d)
+                except Exception:  # noqa: BLE001
+                    pass
+        progress(float(b), total)
+    segs = formats.dedupe_loops(segs)
+    if not segs:
+        raise FriendlyError("no_audio", "No speech was found in this audio.")
+    return segs, {"language": language or "fa", "probability": 1.0, "duration": total, "device": _cache.get("device", "cpu")}
+
+
 def run(audio: Path, model_dir: Path, language: str, quality: str, progress, cancel=None, vocab: str = "",
-        device: str = "auto", words: bool = True, clean_audio: bool = False, on_segment=None):
+        device: str = "auto", words: bool = True, clean_audio: bool = False, on_segment=None, chunked: bool = False,
+        cpu_use: str = "balanced"):
     """Returns (segments, info) where info = {"language", "probability", "duration", "device"}.
     progress(position_seconds, duration_seconds); on_segment(segment) is called for every finished line (live preview).
     If the graphics card fails half way, the whole file is transcribed again on the processor: it never just breaks."""
+    _cache["cpu_use"] = cpu_use if cpu_use in ("gentle", "balanced", "max") else "balanced"
+    with winutil.lower_priority():
+        return _run_guarded(audio, model_dir, language, quality, progress, cancel, vocab, device, words, clean_audio,
+                            on_segment, chunked)
+
+
+def _run_guarded(audio, model_dir, language, quality, progress, cancel, vocab, device, words, clean_audio, on_segment, chunked):
     dev = resolve_device(device)
     try:
+        if chunked:
+            return _run_chunked(audio, model_dir, language, quality, progress, cancel, dev, clean_audio, on_segment)
         return _run(audio, model_dir, language, quality, progress, cancel, vocab, dev, words, clean_audio, on_segment)
     except (Cancelled, FriendlyError):
         raise
@@ -144,6 +238,8 @@ def run(audio: Path, model_dir: Path, language: str, quality: str, progress, can
             raise
         log.get().warning("graphics card failed (%s: %s); retrying on the processor", type(e).__name__, e)
         _cache.update(dir=None, model=None, gpu_bad=True)
+        if chunked:
+            return _run_chunked(audio, model_dir, language, quality, progress, cancel, "cpu", clean_audio, on_segment)
         return _run(audio, model_dir, language, quality, progress, cancel, vocab, "cpu", words, clean_audio, on_segment)
 
 

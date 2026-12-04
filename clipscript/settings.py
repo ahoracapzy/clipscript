@@ -52,6 +52,14 @@ DEFAULTS: dict = {
     "record_device": "",           # last microphone used for recording
     "word_timing": True,           # time every word (click a word to jump there, exact subtitle cuts)
     "clean_audio": False,          # remove hum/noise and even out the volume before recognising speech
+    "persian_engine": "nava",      # nava | whisper: which model transcribes Persian
+    "dictation_on": False,         # global hotkey: speak anywhere, the text is typed where the cursor is (Windows)
+    "dictation_hotkey": "ctrl+alt+space",
+    "dictation_quality": "fast",   # fast | balanced | best (speed vs accuracy for dictation; small is usually enough)
+    "dictation_language": "",      # "" = same as the default language
+    "dictation_device": "",        # "" = same microphone as the Record page
+    "dictation_ai": False,         # Pro: tidy the text with your own AI before it is typed
+    "cpu_use": "balanced",         # gentle | balanced | max: how much of the processor speech recognition may use
     "device": "auto",              # auto | cpu | cuda (graphics card, only when available)
     "alert_done": True,            # flash the taskbar + soft sound when a job ends while the window is in the background
     "watch_on": False,             # watch folder: transcribe new files that appear there
@@ -65,6 +73,9 @@ _ENUMS = {
     "cookies_browser": {"", "firefox", "edge", "chrome", "brave"},
     "audio_kbps": {64, 128, 192},
     "device": {"auto", "cpu", "cuda"},
+    "cpu_use": {"gentle", "balanced", "max"},
+    "dictation_quality": {"fast", "balanced", "best"},
+    "persian_engine": {"nava", "whisper"},
     "fa_digits": {"keep", "fa", "en"},
     "sub_layout": {"standard", "social", "wide"},
 }
@@ -103,7 +114,7 @@ class Settings:
                     continue
                 if k in _ENUMS and v not in _ENUMS[k]:
                     continue
-                if k in ("keep_audio", "auto_update_engines", "clipboard_watch", "welcome_done", "show_timestamps", "intro_anim", "alert_done", "watch_on", "auto_refresh_downloader", "page_sniffer", "fa_polish", "export_ask_where", "word_timing", "clean_audio"):
+                if k in ("keep_audio", "auto_update_engines", "clipboard_watch", "welcome_done", "show_timestamps", "intro_anim", "alert_done", "watch_on", "auto_refresh_downloader", "page_sniffer", "fa_polish", "export_ask_where", "word_timing", "clean_audio", "dictation_on", "dictation_ai"):
                     v = bool(v)
                 if k == "extras" and isinstance(v, dict):
                     merged = dict(self._data["extras"])

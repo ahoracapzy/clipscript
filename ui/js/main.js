@@ -12,7 +12,26 @@ async function pollNow() { clearTimeout(_pollTimer); await pollOnce(); scheduleP
 function schedulePoll() {
   clearTimeout(_pollTimer);
   const active = (S.jobs || []).some((j) => ['queued', 'running'].includes(j.state)) || (S.modelDl && S.modelDl.state === 'running') || (S.updateTask && S.updateTask.state === 'running') || (S.voiceTask && S.voiceTask.state === 'running');
-  _pollTimer = setTimeout(async () => { await pollOnce(); schedulePoll(); }, document.hidden ? 4000 : active ? 600 : 2000);
+  const wait = document.hidden ? (active ? 4000 : 6000) : active ? 600 : (_calm ? 3500 : 2000);
+  _pollTimer = setTimeout(async () => { await pollOnce(); schedulePoll(); }, wait);
+}
+/* Calm mode: when the window is hidden, unfocused or untouched for a minute, every animation is paused so the app costs ~0% CPU/GPU. */
+let _calm = false, _calmTimer = null;
+function setCalm(on) {
+  if (on === _calm) return; _calm = on;
+  document.documentElement.classList.toggle('calm', on);
+  if (!on) pollNow();
+}
+function wakeCalm() {
+  clearTimeout(_calmTimer);
+  if (!document.hidden && document.hasFocus()) setCalm(false);
+  _calmTimer = setTimeout(() => setCalm(true), 60000);
+}
+function initCalm() {
+  ['pointermove', 'keydown', 'pointerdown', 'wheel', 'touchstart'].forEach((ev) => addEventListener(ev, wakeCalm, { passive: true }));
+  addEventListener('focus', wakeCalm); addEventListener('blur', () => setCalm(true));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) setCalm(true); else wakeCalm(); });
+  wakeCalm();
 }
 async function pollOnce() {
   if (_polling) return; _polling = true;
@@ -44,6 +63,7 @@ async function pollOnce() {
 /* ----- global keys ----- */
 document.addEventListener('keydown', (e) => {
   const mod = e.ctrlKey || e.metaKey, tag = (e.target.tagName || '').toLowerCase(), typing = tag === 'input' || tag === 'textarea' || e.target.isContentEditable;
+  if (e.target && e.target.id === 'dictKey') return;             // the shortcut-capture box must receive every key itself
   if (e.key === 'Escape') { if (_menu) return; const top = modalStack[modalStack.length - 1]; if (top && !top.locked) { top.close(); e.preventDefault(); } return; }
   if (e.key === 'F1') { e.preventDefault(); showShortcuts(); return; }
   if (modalStack.length) return;
@@ -78,7 +98,7 @@ async function boot() {
   try { b = await api.bootstrap(); } catch (e) { document.body.innerHTML = `<div style="padding:40px;font:16px system-ui;color:#fff;background:#0b1030;height:100vh">Clipscript could not start its engine.<pre>${esc(String(e))}</pre></div>`; return; }
   S.boot = b; S.settings = b.settings; S.models = b.models; S.ai = b.ai; S.update = b.update || {};
   setLang(S.settings.ui_language || 'en'); applyTheme(); renderChrome();
-  _backendReady = true;
+  _backendReady = true; initCalm();
   S.libCount = null; api.library_list('', 'newest').then((l) => { S.libCount = l.length; renderNavCount(); }).catch(() => {});
   await pollOnce(); schedulePoll();
   if (!location.hash || location.hash === '#') location.hash = '#/home'; else route();

@@ -22,11 +22,21 @@ MODELS: dict[str, dict] = {
                  "bytes": 484_000_000},
     "best": {"name": "Best", "dir": "whisper-large-v3-turbo",
              "repo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo", "bytes": 1_620_000_000},
+    # A Persian-only model (MIT licence, fine-tuned from Whisper large-v3-turbo). Used only when the language is Persian.
+    "nava": {"name": "Persian (Nava)", "dir": "nava", "repo": "Nimruz/Nava-ct2", "bytes": 1_620_000_000},
 }
 REQUIRED = ["config.json", "model.bin", "tokenizer.json"]
 OPTIONAL = ["preprocessor_config.json", "vocabulary.json", "vocabulary.txt"]
 DEFAULT_ENDPOINT = "https://huggingface.co"
 UA = "Clipscript/1.0 (+model-downloader)"
+
+
+def pick_engine(quality: str, language: str, setting: str = "nava") -> str:
+    """Which model to use. Persian goes to Nava when it is installed, or when the user asked for 'best' (same size as the
+    default best model, so no extra download). Everything else keeps the quality the user chose."""
+    if language == "fa" and setting != "whisper" and (is_ready("nava") or quality == "best"):
+        return "nava"
+    return quality
 
 
 def model_dir(q: str) -> Path:

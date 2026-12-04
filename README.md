@@ -58,6 +58,9 @@ not uploaded anywhere and you do not need an account.
 | **Hide private details (Pro)** | Blank out e-mails, phone numbers, bank cards, IBANs, links and names you list before you share a transcript. |
 | **Audio clips (Pro)** | Right-click lines and save that part as its own MP3. |
 | **Meeting minutes (Pro)** | Decisions and action items from a recording. |
+| **Dictation anywhere** | Press a shortcut in any Windows program, speak, press it again: the words are typed where your cursor is. Offline, with the same speech models. |
+| **AI-tidy dictation (Pro)** | Punctuation added and filler words removed by your own AI before the text is typed. |
+| **Light on your PC** | Choose Gentle, Balanced or Maximum computer load; speech recognition runs at lower priority so other programs stay smooth, animations pause when the window is hidden, and old temporary files are cleaned up automatically. |
 | **Export formats** | TXT, Word (.docx), Markdown, HTML page, CSV spreadsheet, SRT, VTT, JSON, plus an MP3 of the audio. |
 | **Your own word list** | Add names, brands and technical terms in Settings so the speech model spells them correctly. |
 | **Whole folders** | Pick a folder and Clipscript queues every audio and video file inside it. |
@@ -558,7 +561,16 @@ Six sections. Changes are saved the moment you make them.
 1. **Progress.** A resumable download: if the connection drops it continues where it stopped.
 2. **Cancel.** Stops the download.
 
-#### Screenshot 49: Speed, accuracy and speakers
+#### Screenshot 49: Dictation anywhere
+
+<p align="center"><img src="docs/screens/set-dictation.png" alt="Clipscript screenshot: Dictation anywhere" width="860"></p>
+
+1. **Turn it on.** Press the shortcut in any program, speak, press it again: the words are typed where your cursor is. Clipscript must be open (it can be minimised).
+2. **Shortcut.** Click and press the keys you prefer.
+3. **Accuracy.** Fast is usually enough for short phrases.
+4. **Tidy with AI (Pro).** Adds punctuation and removes filler words with your own AI before typing.
+
+#### Screenshot 50: Speed, accuracy and speakers
 
 <p align="center"><img src="docs/screens/set-speed.png" alt="Clipscript screenshot: Speed, accuracy and speakers" width="860"></p>
 
@@ -567,7 +579,7 @@ Six sections. Changes are saved the moment you make them.
 3. **Time every word.** Lets you jump to any word, follows the spoken word while playing, and cuts subtitles exactly.
 4. **Find speakers.** Switch on to label voices in every new transcript.
 
-#### Screenshot 50: AI
+#### Screenshot 51: AI
 
 <p align="center"><img src="docs/screens/set-ai.png" alt="Clipscript screenshot: AI" width="860"></p>
 
@@ -579,7 +591,7 @@ Six sections. Changes are saved the moment you make them.
 6. **Test.** Checks the key with a tiny request.
 7. **Order.** Providers are tried top to bottom. If one runs out of free quota, the next takes over automatically.
 
-#### Screenshot 51: Network
+#### Screenshot 52: Network
 
 <p align="center"><img src="docs/screens/set-network.png" alt="Clipscript screenshot: Network" width="860"></p>
 
@@ -588,7 +600,7 @@ Six sections. Changes are saved the moment you make them.
 3. **Cookies file.** Advanced alternative: a cookies.txt exported from your browser.
 4. **Privacy.** The sign-in stays on this PC and is only used to fetch the video you asked for.
 
-#### Screenshot 52: Updates
+#### Screenshot 53: Updates
 
 <p align="center"><img src="docs/screens/set-updates.png" alt="Clipscript screenshot: Updates" width="860"></p>
 
@@ -600,7 +612,7 @@ Six sections. Changes are saved the moment you make them.
 6. **Install from a file.** Got a .clipscriptupdate file (for example via Telegram)? Install it here without any internet access to the update server.
 7. **Extra addresses.** Optional backup update addresses.
 
-#### Screenshot 53: About
+#### Screenshot 54: About
 
 <p align="center"><img src="docs/screens/set-about.png" alt="Clipscript screenshot: About" width="860"></p>
 
@@ -614,13 +626,13 @@ Six sections. Changes are saved the moment you make them.
 
 Clipscript can be updated **after install, from the owner's own server**, whichever way people got the app (installer, portable zip or source code). A copy only ever accepts updates signed with the owner's key. If an update is *required*, every person gets **10 days, counted from the first time their own copy sees it**, and one friendly explanation per day.
 
-#### Screenshot 54: A quiet hint
+#### Screenshot 55: A quiet hint
 
 <p align="center"><img src="docs/screens/upd-pill.png" alt="Clipscript screenshot: A quiet hint" width="860"></p>
 
 1. **Update ready.** Optional updates (like a new download engine) are just a small pill in the side bar. Click it to see what is new.
 
-#### Screenshot 55: The daily dialog: why, and how long
+#### Screenshot 56: The daily dialog: why, and how long
 
 <p align="center"><img src="docs/screens/upd-daily.png" alt="Clipscript screenshot: The daily dialog: why, and how long" width="860"></p>
 
@@ -630,20 +642,20 @@ Clipscript can be updated **after install, from the owner's own server**, whiche
 4. **Remind me tomorrow.** Closes the box until tomorrow.
 5. **Always available.** The same dialog opens from the side bar any time.
 
-#### Screenshot 56: Installing
+#### Screenshot 57: Installing
 
 <p align="center"><img src="docs/screens/upd-progress.png" alt="Clipscript screenshot: Installing" width="860"></p>
 
 1. **Progress.** Downloads each part, verifies its fingerprint, then installs.
 
-#### Screenshot 57: Restart to finish
+#### Screenshot 58: Restart to finish
 
 <p align="center"><img src="docs/screens/upd-restart.png" alt="Clipscript screenshot: Restart to finish" width="860"></p>
 
 1. **Restart now.** The app closes and opens again by itself. If the new version fails to start twice, the previous version is restored automatically.
 2. **Later.** Keeps working; a "Restart to finish" pill waits in the side bar.
 
-#### Screenshot 58: After the 10 days
+#### Screenshot 59: After the 10 days
 
 <p align="center"><img src="docs/screens/upd-locked.png" alt="Clipscript screenshot: After the 10 days" width="860"></p>
 
@@ -651,7 +663,7 @@ Clipscript can be updated **after install, from the owner's own server**, whiche
 2. **Continue without downloading.** Closes the box so you can keep working.
 3. **Update now.** Brings downloads back immediately.
 
-#### Screenshot 59: The locked state on the home screen
+#### Screenshot 60: The locked state on the home screen
 
 <p align="center"><img src="docs/screens/upd-locked-home.png" alt="Clipscript screenshot: The locked state on the home screen" width="860"></p>
 
@@ -663,40 +675,40 @@ Clipscript can be updated **after install, from the owner's own server**, whiche
 
 The interface adapts to every window size and every language; nothing overlaps or gets cut off.
 
-#### Screenshot 60: Light theme
+#### Screenshot 61: Light theme
 
 <p align="center"><img src="docs/screens/look-light.png" alt="Clipscript screenshot: Light theme" width="860"></p>
 
 1. **Same app, light colors.** Choose Light, Dark or "Match my PC" in Settings → General.
 
-#### Screenshot 61: Light theme: workspace
+#### Screenshot 62: Light theme: workspace
 
 <p align="center"><img src="docs/screens/look-light-ws.png" alt="Clipscript screenshot: Light theme: workspace" width="860"></p>
 
 1. **Comfortable reading.** High contrast text; timestamps and badges keep their meaning in both themes.
 
-#### Screenshot 62: A transcript in another language
+#### Screenshot 63: A transcript in another language
 
 <p align="center"><img src="docs/screens/look-other-lang.png" alt="Clipscript screenshot: A transcript in another language" width="860"></p>
 
 1. **Text direction is automatic.** Each line follows its own language. A Spanish transcript reads left-to-right and an Arabic or Hebrew one reads right-to-left, even inside an English interface.
 2. **Detected language.** The language badge shows what was spoken, so you always know what you are reading.
 
-#### Screenshot 63: A small window
+#### Screenshot 64: A small window
 
 <p align="center"><img src="docs/screens/look-small.png" alt="Clipscript screenshot: A small window" width="860"></p>
 
 1. **Compact side bar.** Below about 1060 px the side bar shrinks to icons.
 2. **Everything reflows.** Text wraps instead of being cut off.
 
-#### Screenshot 64: A very narrow window
+#### Screenshot 65: A very narrow window
 
 <p align="center"><img src="docs/screens/look-phone.png" alt="Clipscript screenshot: A very narrow window" width="860"></p>
 
 1. **Transcript / Assistant.** In a narrow window the two sides become two pages you flip between.
 2. **Navigation at the bottom.** The side bar moves to the bottom edge.
 
-#### Screenshot 65: Keyboard shortcuts (F1)
+#### Screenshot 66: Keyboard shortcuts (F1)
 
 <p align="center"><img src="docs/screens/look-shortcuts.png" alt="Clipscript screenshot: Keyboard shortcuts (F1)" width="860"></p>
 
